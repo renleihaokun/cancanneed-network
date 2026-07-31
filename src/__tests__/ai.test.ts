@@ -27,9 +27,9 @@ describe('AI API', () => {
       });
 
       expect(res.status).toBe(400);
-      const data = await res.json();
+      const data = await res.json() as { error: { code: string; message: string } };
       expect(data).toHaveProperty('error');
-      expect(data.error).toContain('JSON');
+      expect(data.error.message).toContain('JSON');
     });
 
     it('应拒绝空请求体', async () => {
@@ -54,9 +54,9 @@ describe('AI API', () => {
       });
 
       expect(res.status).toBe(400);
-      const data = await res.json();
+      const data = await res.json() as { error: { code: string; message: string } };
       expect(data).toHaveProperty('error');
-      expect(data.error).toContain('无效的请求数据格式');
+      expect(data.error.message).toContain('无效的请求数据格式');
     });
 
     it('应拒绝数组类型的请求体', async () => {
@@ -114,7 +114,8 @@ describe('AI API', () => {
 
       // 验证响应头
       if (res.status === 200) {
-        expect(res.headers.get('content-type')).toContain('text/html');
+        expect(res.headers.get('content-type')).toContain('text/plain');
+        expect(res.headers.get('cache-control')).toContain('no-store');
       }
     });
   });

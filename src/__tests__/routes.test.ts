@@ -72,6 +72,28 @@ describe('路由兼容性', () => {
 
       expect(res.status).toBe(200);
     });
+
+    it('首页应交给 Workers Assets 且不包含动态 IP', async () => {
+      const assets = {
+        fetch: async () => new Response('<!doctype html><title>静态首页</title>', {
+          headers: { 'Content-Type': 'text/html;charset=UTF-8' },
+        }),
+      } as unknown as Fetcher;
+
+      const res = await app.request('/', {}, { ASSETS: assets });
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain('静态首页');
+      expect(res.headers.get('content-security-policy')).toContain("script-src 'self'");
+    });
+
+    it('非 API 静态路径应回退到 Workers Assets', async () => {
+      const assets = {
+        fetch: async (request: Request) => new Response(new URL(request.url).pathname),
+      } as unknown as Fetcher;
+
+      const res = await app.request('/styles.css', {}, { ASSETS: assets });
+      expect(await res.text()).toBe('/styles.css');
+    });
   });
 
   // 测试 404 处理
@@ -82,9 +104,9 @@ describe('路由兼容性', () => {
       });
 
       expect(res.status).toBe(404);
-      const data = await res.json();
+      const data = await res.json() as { error: { code: string; message: string } };
       expect(data).toHaveProperty('error');
-      expect(data.error).toBe('Not Found');
+      expect(data.error.code).toBe('NOT_FOUND');
     });
 
     it('应返回 404 对于不存在的页面', async () => {
@@ -114,12 +136,12 @@ describe('路由兼容性', () => {
       expect(res.headers.get('x-frame-options')).toBe('DENY');
     });
 
-    it('应设置 X-XSS-Protection', async () => {
+    it('不应设置过时的 X-XSS-Protection', async () => {
       const res = await app.request('/api/ping', {
         method: 'GET',
       });
 
-      expect(res.headers.get('x-xss-protection')).toBe('1; mode=block');
+      expect(res.headers.get('x-xss-protection')).toBeNull();
     });
 
     it('应设置 Referrer-Policy', async () => {
@@ -128,6 +150,12 @@ describe('路由兼容性', () => {
       });
 
       expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+    });
+
+    it('应设置 CSP 与 Permissions-Policy', async () => {
+      const res = await app.request('/api/ping');
+      expect(res.headers.get('content-security-policy')).toContain("default-src 'self'");
+      expect(res.headers.get('permissions-policy')).toContain('geolocation=()');
     });
   });
 });

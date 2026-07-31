@@ -83,7 +83,7 @@ describe('Speed API', () => {
 
       // 由于需要代理 Cloudflare 的接口，这里主要测试响应格式
       if (res.status === 200) {
-        const data = await res.json();
+        const data = await res.json() as Array<Record<string, unknown>>;
         expect(Array.isArray(data)).toBe(true);
 
         // 验证数据结构
@@ -102,7 +102,7 @@ describe('Speed API', () => {
       if (res.status === 200) {
         const cacheControl = res.headers.get('cache-control');
         expect(cacheControl).toContain('public');
-        expect(cacheControl).toContain('max-age=300');
+        expect(cacheControl).toContain('max-age=3600');
       }
     });
 

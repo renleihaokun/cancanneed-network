@@ -9,6 +9,7 @@ import { errorResponse } from '../utils/response';
 
 /** AI API 超时时间（毫秒） - M2 修复 */
 const AI_API_TIMEOUT = 30000;
+const AI_REQUEST_MAX_BYTES = 16_384;
 
 /**
  * 处理 AI 分析请求
@@ -18,22 +19,31 @@ const AI_API_TIMEOUT = 30000;
  */
 export async function analyze(c: Context<{ Bindings: Env }>) {
   try {
+    const contentLength = Number(c.req.header('content-length') || 0);
+    if (contentLength > AI_REQUEST_MAX_BYTES) {
+      return errorResponse(c, '请求数据过大', 413, 'PAYLOAD_TOO_LARGE');
+    }
+
     // H2 修复：添加输入验证
     let userInfo: Record<string, unknown>;
     try {
       userInfo = await c.req.json();
       if (!userInfo || typeof userInfo !== 'object' || Array.isArray(userInfo)) {
-        return errorResponse(c, '无效的请求数据格式', 400);
+        return errorResponse(c, '无效的请求数据格式', 400, 'INVALID_PAYLOAD');
       }
     } catch {
-      return errorResponse(c, '无效的 JSON 格式', 400);
+      return errorResponse(c, '无效的 JSON 格式', 400, 'INVALID_JSON');
+    }
+
+    if (new TextEncoder().encode(JSON.stringify(userInfo)).byteLength > AI_REQUEST_MAX_BYTES) {
+      return errorResponse(c, '请求数据过大', 413, 'PAYLOAD_TOO_LARGE');
     }
 
     const apiKey = c.env.ZHIPU_API_KEY;
 
     if (!apiKey) {
       console.error('[AI] ZHIPU_API_KEY not configured');
-      return errorResponse(c, 'AI 服务暂时不可用', 500);
+      return errorResponse(c, 'AI 服务暂时不可用', 500, 'AI_UNAVAILABLE');
     }
 
     // 构建智谱 AI 请求
@@ -74,7 +84,7 @@ export async function analyze(c: Context<{ Bindings: Env }>) {
       // M7 修复：隐藏敏感错误信息，详细错误记录到日志
       const errorText = await zhipuResponse.text();
       console.error(`[AI] Zhipu API error: ${zhipuResponse.status} ${errorText}`);
-      return errorResponse(c, 'AI 服务暂时不可用，请稍后重试', 502);
+      return errorResponse(c, 'AI 服务暂时不可用，请稍后重试', 502, 'AI_UPSTREAM_ERROR');
     }
 
     // 创建流式响应
@@ -123,11 +133,15 @@ export async function analyze(c: Context<{ Bindings: Env }>) {
     })();
 
     return new Response(readable, {
-      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
     });
   } catch (error: any) {
     // M7 修复：隐藏敏感错误信息
     console.error(`[AI] Error: ${error.message}`);
-    return errorResponse(c, 'AI 分析服务出现异常', 500);
+    return errorResponse(c, 'AI 分析服务出现异常', 500, 'AI_INTERNAL_ERROR');
   }
 }

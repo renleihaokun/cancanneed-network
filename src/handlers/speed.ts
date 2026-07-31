@@ -83,13 +83,13 @@ export async function download(c: Context) {
   if (rawBytes != null && rawBytes !== '') {
     bytes = parseInt(rawBytes, 10);
     if (!Number.isFinite(bytes) || bytes <= 0) {
-      return errorResponse(c, 'bytes 无效', 400);
+      return errorResponse(c, 'bytes 无效', 400, 'INVALID_BYTES');
     }
   } else {
     const sizeParam = url.searchParams.get('size') || '10mb';
     const parsed = parseSpeedSizeParam(sizeParam);
     if (parsed == null) {
-      return errorResponse(c, 'size 格式不正确，例如 10m、50mb、1g', 400);
+      return errorResponse(c, 'size 格式不正确，例如 10m、50mb、1g', 400, 'INVALID_SIZE');
     }
     bytes = parsed;
   }
@@ -107,18 +107,17 @@ export async function download(c: Context) {
   const upstream = await fetch(targetUrl, { method: 'GET', headers, redirect: 'follow' });
 
   if (!upstream.ok) {
-    const errorText = await upstream.text();
+    await upstream.body?.cancel();
     console.error(`[Speed] Upstream error: ${upstream.status}`);
-    return new Response(errorText || '上游测速源错误', {
-      status: upstream.status,
-      headers: { ...baseHeaders, 'Cache-Control': 'no-store' },
-    });
+    return errorResponse(c, '上游测速源错误', 502, 'SPEED_UPSTREAM_ERROR');
   }
 
   // 构建响应头
   const out = new Headers();
   const ct = upstream.headers.get('content-type');
   if (ct) out.set('content-type', ct);
+  const contentLength = upstream.headers.get('content-length');
+  if (contentLength) out.set('content-length', contentLength);
   out.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   out.set('Access-Control-Allow-Origin', '*');
 
@@ -146,10 +145,7 @@ export async function locations(c: Context) {
 
     if (!response.ok) {
       console.error(`[Speed] Locations fetch failed: ${response.status}`);
-      return new Response(JSON.stringify({ error: '上游 locations 失败' }), {
-        status: 502,
-        headers: { 'Content-Type': 'application/json;charset=UTF-8', ...baseHeaders },
-      });
+      return errorResponse(c, '上游 locations 失败', 502, 'LOCATIONS_UPSTREAM_ERROR');
     }
 
     const locations = await response.json() as Array<{ region?: string; city?: string }>;
@@ -158,18 +154,12 @@ export async function locations(c: Context) {
     return new Response(JSON.stringify(locations, null, 2), {
       headers: {
         'Content-Type': 'application/json;charset=UTF-8',
-        'Cache-Control': 'public, max-age=300', // M5 修复：缩短缓存时间到 5 分钟
+        'Cache-Control': 'public, max-age=3600',
         ...baseHeaders,
       },
     });
   } catch (e: any) {
     console.error(`[Speed] Locations error: ${e.message}`);
-    return new Response(
-      JSON.stringify({ error: String(e && e.message ? e.message : e) }),
-      {
-        status: 500,
-        headers: { 'Content-Type': 'application/json;charset=UTF-8', ...baseHeaders },
-      }
-    );
+    return errorResponse(c, '测速节点服务暂时不可用', 500, 'LOCATIONS_INTERNAL_ERROR');
   }
 }

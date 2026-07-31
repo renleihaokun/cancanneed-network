@@ -9,6 +9,7 @@ import * as ipHandler from '../handlers/ip';
 import * as pingHandler from '../handlers/ping';
 import * as speedHandler from '../handlers/speed';
 import * as aiHandler from '../handlers/ai';
+import { errorResponse } from '../utils/response';
 
 const api = new Hono<{ Bindings: Env }>();
 
@@ -42,7 +43,7 @@ api.get('/legacy', (c) => {
     case 'speed_locations':
       return speedHandler.locations(c);
     default:
-      return c.json({ error: 'Unknown action' }, 400);
+      return errorResponse(c, 'Unknown action', 400, 'UNKNOWN_ACTION');
   }
 });
 
@@ -55,7 +56,7 @@ api.post('/legacy', async (c) => {
     return aiHandler.analyze(c);
   }
 
-  return c.json({ error: 'Unknown action' }, 400);
+  return errorResponse(c, 'Unknown action', 400, 'UNKNOWN_ACTION');
 });
 
 export default api;

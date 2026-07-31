@@ -13,9 +13,16 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
  * @param status - HTTP 状态码
  * @returns Response
  */
-export function errorResponse(c: Context, message: string, status: ContentfulStatusCode = 500) {
+export function errorResponse(
+  c: Context,
+  message: string,
+  status: ContentfulStatusCode = 500,
+  code = 'REQUEST_ERROR'
+) {
   console.error(`[Error] ${message}`);
-  return c.json({ error: message }, status);
+  const response = c.json({ error: { code, message } }, status);
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
 }
 
 /**
@@ -25,5 +32,7 @@ export function errorResponse(c: Context, message: string, status: ContentfulSta
  * @returns Response
  */
 export function successResponse(c: Context, data: unknown) {
-  return c.json(data);
+  const response = c.json(data);
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
 }

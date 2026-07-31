@@ -5,6 +5,7 @@
 
 import { describe, it, expect } from 'vitest';
 import app from '../app';
+import type { IPInfo } from '../../types/env';
 
 describe('IP API', () => {
   // 测试正常返回情况
@@ -20,7 +21,7 @@ describe('IP API', () => {
       expect(res.status).toBe(200);
       expect(res.headers.get('content-type')).toContain('application/json');
 
-      const data = await res.json();
+      const data = await res.json() as IPInfo;
       expect(data).toHaveProperty('ip');
       expect(data).toHaveProperty('location');
       expect(data).toHaveProperty('node');
@@ -38,7 +39,7 @@ describe('IP API', () => {
         },
       });
 
-      const data = await res.json();
+      const data = await res.json() as IPInfo;
       expect(data.ip).toBe(testIp);
     });
 
@@ -47,7 +48,7 @@ describe('IP API', () => {
         method: 'GET',
       });
 
-      const data = await res.json();
+      const data = await res.json() as IPInfo;
       expect(data.ip).toBe('0.0.0.0');
     });
 
@@ -56,7 +57,7 @@ describe('IP API', () => {
         method: 'GET',
       });
 
-      const data = await res.json();
+      const data = await res.json() as IPInfo;
       expect(data.location).toHaveProperty('country');
       expect(data.location).toHaveProperty('region');
       expect(data.location).toHaveProperty('city');
@@ -70,7 +71,7 @@ describe('IP API', () => {
         method: 'GET',
       });
 
-      const data = await res.json();
+      const data = await res.json() as IPInfo;
       expect(data.node).toHaveProperty('code');
       expect(data.node).toHaveProperty('name');
       expect(data.node).toHaveProperty('iso');
@@ -81,7 +82,7 @@ describe('IP API', () => {
         method: 'GET',
       });
 
-      const data = await res.json();
+      const data = await res.json() as IPInfo;
       expect(data.isp).toHaveProperty('name');
       expect(data.isp).toHaveProperty('raw');
       expect(typeof data.isp.name).toBe('string');
@@ -92,7 +93,7 @@ describe('IP API', () => {
         method: 'GET',
       });
 
-      const data = await res.json();
+      const data = await res.json() as IPInfo;
       expect(typeof data.rtt).toBe('number');
       expect(data.rtt).toBeGreaterThanOrEqual(0);
     });
@@ -109,8 +110,13 @@ describe('IP API', () => {
       });
 
       expect(res.status).toBe(200);
-      const data = await res.json();
+      const data = await res.json() as IPInfo;
       expect(data.ip).toBe('0.0.0.0');
+    });
+
+    it('动态 IP 信息不应被公共缓存', async () => {
+      const res = await app.request('/api/ip');
+      expect(res.headers.get('cache-control')).toBe('no-store');
     });
   });
 });

@@ -11,17 +11,29 @@ import pageRoutes from './routes/pages';
 
 const app = new Hono<{ Bindings: Env }>();
 
-// 安全响应头中间件 - H5 修复
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data: https://elaina.haokun.me",
+  "connect-src 'self' https://ipv4.icanhazip.com https://ipv6.icanhazip.com https://ipapi.co https://haokun.me https://www.bilibili.com https://www.microsoft.com https://www.visa.cn https://www.google.com https://store.steampowered.com https://www.cloudflare.com",
+].join('; ');
+
+// 所有 Worker 响应统一增加安全头。
 app.use('/*', async (c, next) => {
   await next();
-  // 防止 MIME 类型嗅探攻击
+  // Workers Assets 返回的响应头是 immutable guard，先包装成可修改响应。
+  c.res = new Response(c.res.body, c.res);
   c.res.headers.set('X-Content-Type-Options', 'nosniff');
-  // 防止 Clickjacking 攻击
   c.res.headers.set('X-Frame-Options', 'DENY');
-  // XSS 防护
-  c.res.headers.set('X-XSS-Protection', '1; mode=block');
-  // 控制 Referer 信息
   c.res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  c.res.headers.set('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+  c.res.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  c.res.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 });
 
 // CORS 中间件 - H4 修复：配置更严格的 CORS 策略
@@ -47,18 +59,26 @@ app.use('/*', async (c, next) => {
 // API 路由
 app.route('/api', apiRoutes);
 
-// 页面路由（已在 pages.ts 中处理兼容逻辑）- H3 修复
+// 根路由只处理旧查询参数兼容和首页静态资源。
 app.route('/', pageRoutes);
 
-// 404 处理
-app.notFound((c) => {
-  return c.json({ error: 'Not Found' }, 404);
+// 未知 API 返回 JSON；其他路径交给 Workers Assets。
+app.notFound(async (c) => {
+  if (c.req.path.startsWith('/api/')) {
+    return c.json({ error: { code: 'NOT_FOUND', message: 'Not Found' } }, 404);
+  }
+
+  if (c.env?.ASSETS) {
+    return c.env.ASSETS.fetch(c.req.raw);
+  }
+
+  return c.json({ error: { code: 'NOT_FOUND', message: 'Not Found' } }, 404);
 });
 
 // 错误处理 - M7 修复：隐藏敏感错误信息
 app.onError((err, c) => {
   console.error(`[Error] ${err.message}`);
-  return c.json({ error: '服务器内部错误，请稍后重试' }, 500);
+  return c.json({ error: { code: 'INTERNAL_ERROR', message: '服务器内部错误，请稍后重试' } }, 500);
 });
 
 export default app;

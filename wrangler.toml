@@ -3,6 +3,11 @@ main = "src/index.ts"
 compatibility_date = "2026-01-21"
 compatibility_flags = ["nodejs_compat"]
 
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
 # 环境变量（在 Cloudflare Dashboard 中配置 ZHIPU_API_KEY）
 # [vars]
 # ZHIPU_API_KEY = "your-api-key-here"

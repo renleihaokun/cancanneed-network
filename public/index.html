@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#d9e0e5">
+  <meta name="description" content="查看当前公网 IP、网络延迟、连接信息和下载速度。">
+  <title>让我看看你的网！</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="scene" id="scene" aria-hidden="true">
+    <img class="scene-image" id="scene-image-a" alt="" crossorigin="anonymous" decoding="async" fetchpriority="high">
+    <img class="scene-image" id="scene-image-b" alt="" crossorigin="anonymous" decoding="async">
+    <div class="scene-vignette"></div>
+  </div>
+
+  <svg class="glass-filters" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="liquid-edge" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.045" numOctaves="1" seed="7" result="noise"/>
+        <feGaussianBlur in="noise" stdDeviation="0.45" result="softNoise"/>
+        <feDisplacementMap in="SourceGraphic" in2="softNoise" scale="3.5" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <main class="app-shell" id="interface">
+    <header class="topbar liquid-glass" data-glass>
+      <a class="brand" href="/" aria-label="返回首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.1"/><path d="M7.8 7.8a6 6 0 0 1 8.4 0M5 5a10 10 0 0 1 14 0M7.8 16.2a6 6 0 0 0 8.4 0M5 19a10 10 0 0 0 14 0"/></svg>
+        </span>
+        <h1>让我看看你的网！</h1>
+      </a>
+
+      <div class="topbar-tools">
+        <span class="service-state" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><span id="service-status">正在连接</span></span>
+        <button class="icon-button" id="refresh-background" type="button" aria-label="换一张随机背景" title="换一张背景">
+          <svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 8.3A7 7 0 0 1 18.7 7L20 12M4 12l1.3 5A7 7 0 0 0 18 15.7"/></svg>
+        </button>
+        <button class="icon-button" id="hide-ui" type="button" aria-label="隐藏界面" title="隐藏界面">
+          <svg viewBox="0 0 24 24"><path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="background-space" aria-hidden="true"></div>
+
+    <section class="dashboard-grid" aria-label="网络状态">
+      <article class="glass-card overview-card liquid-glass" data-glass>
+        <header class="card-header">
+          <div>
+            <span class="section-label">公网地址</span>
+            <h2>网络概览</h2>
+          </div>
+          <button class="icon-button compact" id="copy-ip" type="button" aria-label="复制 IP 地址" title="复制 IP 地址" disabled>
+            <svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            <span class="sr-only">复制</span>
+          </button>
+        </header>
+
+        <div class="address-block">
+          <p class="hero-ip skeleton" id="connection-ip">0.0.0.0</p>
+          <div class="connection-line">
+            <strong class="skeleton" id="isp-name">正在识别网络</strong>
+            <span id="hero-location">正在确认网络出口…</span>
+          </div>
+          <p class="network-summary" id="network-summary">正在读取当前连接信息。</p>
+        </div>
+
+        <dl class="metric-strip" aria-label="关键网络状态">
+          <div>
+            <dt>连接 RTT</dt>
+            <dd class="skeleton" id="handshake-rtt">—</dd>
+            <small id="rtt-caption">Cloudflare TCP RTT</small>
+          </div>
+          <div>
+            <dt>接入节点</dt>
+            <dd class="skeleton" id="node-name">—</dd>
+            <small id="node-code">Cloudflare Edge</small>
+          </div>
+          <div>
+            <dt>网络位置</dt>
+            <dd class="skeleton" id="location-name">—</dd>
+            <small id="country-code">Cloudflare Geo</small>
+          </div>
+          <div>
+            <dt>ASN</dt>
+            <dd class="skeleton" id="asn-value">—</dd>
+            <small>Autonomous System</small>
+          </div>
+        </dl>
+      </article>
+
+      <article class="glass-card latency-card liquid-glass" data-glass>
+        <header class="card-header">
+          <div>
+            <span class="section-label">每秒更新</span>
+            <h2>实时延迟</h2>
+          </div>
+          <div class="live-reading"><span id="ping-tone" class="tone-dot" aria-hidden="true"></span><strong id="ping-current">— ms</strong></div>
+        </header>
+
+        <div class="target-tabs" id="ping-targets" role="group" aria-label="延迟测试目标"></div>
+        <div class="chart-box">
+          <canvas id="ping-chart" aria-label="实时延迟折线图"></canvas>
+          <button class="icon-button compact chart-expand" id="open-chart" type="button" aria-label="查看详细延迟历史" title="展开图表">
+            <svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5"/></svg>
+          </button>
+        </div>
+        <div class="chart-note"><span id="ping-target-label">本站 · 每秒更新</span><span>最近 60 次</span></div>
+      </article>
+
+      <article class="glass-card tools-card liquid-glass" data-glass>
+        <div class="tool-tabs" role="tablist" aria-label="网络工具">
+          <button id="tab-speed" class="journal-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-speed" tabindex="0">下载测速</button>
+          <button id="tab-details" class="journal-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-details" tabindex="-1">连接详情</button>
+          <button id="tab-ai" class="journal-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-ai" tabindex="-1">AI 分析</button>
+        </div>
+
+        <div class="tool-panels">
+          <section class="journal-page speed-page" id="panel-speed" role="tabpanel" aria-labelledby="tab-speed">
+            <div class="speed-heading">
+              <div class="speed-reading"><strong id="speed-current">—</strong><span id="speed-unit">Mbps</span></div>
+              <span class="state-badge" id="speed-state">等待测试</span>
+            </div>
+            <progress id="speed-progress" max="100" value="0">0%</progress>
+            <dl class="speed-secondary">
+              <div><dt>平均</dt><dd id="speed-average">—</dd></div>
+              <div><dt>峰值</dt><dd id="speed-peak">—</dd></div>
+              <div><dt>耗时</dt><dd id="speed-elapsed">—</dd></div>
+            </dl>
+            <fieldset class="size-options" id="speed-sizes">
+              <legend>测试数据量</legend>
+              <label><input type="radio" name="speed-size" value="25m"><span>25M</span></label>
+              <label><input type="radio" name="speed-size" value="50m" checked><span>50M</span></label>
+              <label><input type="radio" name="speed-size" value="100m"><span>100M</span></label>
+              <label><input type="radio" name="speed-size" value="200m"><span>200M</span></label>
+            </fieldset>
+            <div class="speed-actions">
+              <button class="primary-button" id="speed-start" type="button">开始测速</button>
+              <button class="secondary-button" id="speed-cancel" type="button" disabled>取消</button>
+            </div>
+          </section>
+
+          <section class="journal-page details-page" id="panel-details" role="tabpanel" aria-labelledby="tab-details" hidden>
+            <dl class="detail-list">
+              <div><dt>当前地址</dt><dd class="skeleton" id="detail-current-ip">—</dd></div>
+              <div><dt>IPv4</dt><dd class="skeleton" id="ipv4-address">查询中</dd></div>
+              <div><dt>IPv6</dt><dd class="skeleton" id="ipv6-address">查询中</dd></div>
+              <div><dt>CF 归属地</dt><dd class="skeleton" id="cf-location">—</dd></div>
+              <div><dt>API 归属地</dt><dd class="skeleton" id="api-location">查询中</dd></div>
+              <div><dt>原始 ISP</dt><dd class="skeleton" id="raw-isp">—</dd></div>
+            </dl>
+          </section>
+
+          <section class="journal-page ai-page" id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" hidden>
+            <div class="ai-output" id="ai-output" aria-live="polite">
+              <p id="ai-text">正在分析网络状态…</p>
+            </div>
+            <button class="secondary-button ai-retry" id="ai-retry" type="button" hidden>重新分析</button>
+          </section>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <button class="restore-interface liquid-glass" id="restore-ui" type="button" data-glass aria-label="恢复界面" title="恢复界面" hidden>
+    <svg viewBox="0 0 24 24"><path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.7"/></svg><span>恢复界面</span>
+  </button>
+
+  <dialog id="chart-dialog" class="chart-dialog liquid-glass" data-glass>
+    <div class="dialog-header">
+      <div><span class="section-label">延迟历史</span><h2 id="dialog-title">详细延迟</h2></div>
+      <button class="icon-button compact" id="close-chart" type="button" aria-label="关闭详细图表" title="关闭">
+        <svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg>
+      </button>
+    </div>
+    <div class="dialog-chart"><canvas id="large-ping-chart" aria-label="详细延迟历史折线图"></canvas></div>
+    <dl class="dialog-stats"><div><dt>当前</dt><dd id="stat-current">—</dd></div><div><dt>平均</dt><dd id="stat-average">—</dd></div><div><dt>最大</dt><dd id="stat-max">—</dd></div><div><dt>最小</dt><dd id="stat-min">—</dd></div><div><dt>抖动</dt><dd id="stat-jitter">—</dd></div></dl>
+  </dialog>
+
+  <div class="toast liquid-glass" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

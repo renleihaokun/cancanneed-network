@@ -189,7 +189,7 @@ curl -X POST "https://ip.haokun.me/api/analyze" \
   }'
 ```
 
-**响应**: 返回流式文本响应（SSE），包含 AI 分析结果。
+**响应**: 返回 `text/plain` 流式文本，包含 AI 分析结果。
 
 **前置条件**: 需要在 Cloudflare Workers 环境变量中配置 `ZHIPU_API_KEY`。
 
@@ -212,8 +212,8 @@ curl -X POST "https://ip.haokun.me/api/analyze" \
 ## 🛠️ 本地开发
 
 ```bash
-# 安装依赖
-npm install
+# 按 lockfile 安装依赖
+npm ci
 
 # 本地开发
 npm run dev
@@ -228,6 +228,14 @@ npm run deploy
 ---
 
 ## 📝 更新日志
+
+### 2026-07-31
+- 前端迁移至 Cloudflare Workers Assets，页面与访问者数据彻底分离
+- 全新响应式 Liquid Glass 三卡界面，保留全屏随机图背景
+- 加入背景区域自适应玻璃材质、无障碍交互、串行 Ping 和测速进度
+- AI 改为安全的纯文本流式渲染
+- 清理误提交的 `.wrangler` 构建缓存与旧版 JavaScript
+- 修复动态 IP 信息的公共缓存风险并增加 CSP
 
 ### 2026-06-10
 - 重构项目架构，使用 Hono 框架

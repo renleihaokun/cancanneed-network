@@ -5,6 +5,9 @@ export interface Env {
   /** 智谱 AI API Key */
   ZHIPU_API_KEY?: string;
 
+  /** Cloudflare Workers 静态资源绑定 */
+  ASSETS?: Fetcher;
+
   // 如果需要 KV 存储，取消注释以下代码
   // CACHE: KVNamespace;
 
