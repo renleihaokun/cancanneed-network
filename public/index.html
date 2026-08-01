@@ -8,27 +8,20 @@
   <title>让我看看你的网！</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/liquid-glass.css">
+  <script type="module" src="/liquid-app.js"></script>
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <div class="scene" id="scene" aria-hidden="true">
     <img class="scene-image" id="scene-image-a" alt="" crossorigin="anonymous" decoding="async" fetchpriority="high">
     <img class="scene-image" id="scene-image-b" alt="" crossorigin="anonymous" decoding="async">
+    <canvas class="liquid-canvas" id="liquid-canvas"></canvas>
     <div class="scene-vignette"></div>
   </div>
 
-  <svg class="glass-filters" aria-hidden="true" focusable="false">
-    <defs>
-      <filter id="liquid-edge" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.045" numOctaves="1" seed="7" result="noise"/>
-        <feGaussianBlur in="noise" stdDeviation="0.45" result="softNoise"/>
-        <feDisplacementMap in="SourceGraphic" in2="softNoise" scale="3.5" xChannelSelector="R" yChannelSelector="G"/>
-      </filter>
-    </defs>
-  </svg>
-
   <main class="app-shell" id="interface">
-    <header class="topbar liquid-glass" data-glass>
+    <header class="topbar liquid-glass" data-glass data-liquid-surface data-liquid-variant="prominent">
       <a class="brand" href="/" aria-label="返回首页">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.1"/><path d="M7.8 7.8a6 6 0 0 1 8.4 0M5 5a10 10 0 0 1 14 0M7.8 16.2a6 6 0 0 0 8.4 0M5 19a10 10 0 0 0 14 0"/></svg>
@@ -49,8 +42,8 @@
 
     <div class="background-space" aria-hidden="true"></div>
 
-    <section class="dashboard-grid" aria-label="网络状态">
-      <article class="glass-card overview-card liquid-glass" data-glass>
+    <section class="dashboard-workspace liquid-glass" aria-label="网络状态" data-glass data-liquid-surface data-liquid-variant="expansive">
+      <article class="workspace-panel overview-panel" id="dashboard-overview" data-dashboard-panel="overview">
         <header class="card-header">
           <div>
             <span class="section-label">公网地址</span>
@@ -95,7 +88,7 @@
         </dl>
       </article>
 
-      <article class="glass-card latency-card liquid-glass" data-glass>
+      <article class="workspace-panel latency-panel" id="dashboard-latency" data-dashboard-panel="latency">
         <header class="card-header">
           <div>
             <span class="section-label">每秒更新</span>
@@ -114,8 +107,9 @@
         <div class="chart-note"><span id="ping-target-label">本站 · 每秒更新</span><span>最近 60 次</span></div>
       </article>
 
-      <article class="glass-card tools-card liquid-glass" data-glass>
+      <article class="workspace-panel tools-panel" id="dashboard-tools" data-dashboard-panel="tools">
         <div class="tool-tabs" role="tablist" aria-label="网络工具">
+          <span class="selection-lens" aria-hidden="true"></span>
           <button id="tab-speed" class="journal-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-speed" tabindex="0">下载测速</button>
           <button id="tab-details" class="journal-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-details" tabindex="-1">连接详情</button>
           <button id="tab-ai" class="journal-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-ai" tabindex="-1">AI 分析</button>
@@ -166,13 +160,29 @@
         </div>
       </article>
     </section>
+
+    <nav class="mobile-tabbar liquid-glass" id="dashboard-tabs" data-glass data-liquid-surface data-liquid-variant="prominent" role="tablist" aria-label="网络状态视图">
+      <span class="selection-lens" aria-hidden="true"></span>
+      <button class="dashboard-tab" type="button" role="tab" aria-selected="true" aria-controls="dashboard-overview" data-section="overview" tabindex="0">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M7.7 7.7a6.1 6.1 0 0 1 8.6 0M5 5a10 10 0 0 1 14 0M7.7 16.3a6.1 6.1 0 0 0 8.6 0M5 19a10 10 0 0 0 14 0"/></svg>
+        <span>概览</span>
+      </button>
+      <button class="dashboard-tab" type="button" role="tab" aria-selected="false" aria-controls="dashboard-latency" data-section="latency" tabindex="-1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.3-6 4.2 10 2.2-5H21"/></svg>
+        <span>延迟</span>
+      </button>
+      <button class="dashboard-tab" type="button" role="tab" aria-selected="false" aria-controls="dashboard-tools" data-section="tools" tabindex="-1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M7 14v6"/></svg>
+        <span>工具</span>
+      </button>
+    </nav>
   </main>
 
-  <button class="restore-interface liquid-glass" id="restore-ui" type="button" data-glass aria-label="恢复界面" title="恢复界面" hidden>
+  <button class="restore-interface liquid-glass" id="restore-ui" type="button" data-glass data-liquid-surface data-liquid-variant="compact" aria-label="恢复界面" title="恢复界面" hidden>
     <svg viewBox="0 0 24 24"><path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.7"/></svg><span>恢复界面</span>
   </button>
 
-  <dialog id="chart-dialog" class="chart-dialog liquid-glass" data-glass>
+  <dialog id="chart-dialog" class="chart-dialog liquid-glass" data-glass data-liquid-surface data-liquid-variant="prominent">
     <div class="dialog-header">
       <div><span class="section-label">延迟历史</span><h2 id="dialog-title">详细延迟</h2></div>
       <button class="icon-button compact" id="close-chart" type="button" aria-label="关闭详细图表" title="关闭">

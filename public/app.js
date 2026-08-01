@@ -64,154 +64,14 @@ function showToast(message) {
 const sceneImages = [$('scene-image-a'), $('scene-image-b')];
 let activeSceneImage = null;
 let backgroundRequest = 0;
-const glassSurfaces = Array.from(document.querySelectorAll('[data-glass]'));
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-let backgroundSample = null;
-let glassSampleFrame = 0;
-let rebuildBackgroundSample = false;
 
-function fallbackGlassTones() {
-  const tone = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-  glassSurfaces.forEach((surface) => {
-    surface.dataset.glassTone = tone;
-    surface.style.removeProperty('--sample-rgb');
-  });
-}
-
-function captureBackgroundSample() {
-  const image = activeSceneImage;
-  if (!image?.complete || !image.naturalWidth || !image.naturalHeight) {
-    backgroundSample = null;
-    return false;
-  }
-
-  const viewportWidth = Math.max(1, window.innerWidth);
-  const viewportHeight = Math.max(1, window.innerHeight);
-  const width = 72;
-  const height = Math.max(48, Math.min(112, Math.round(width * viewportHeight / viewportWidth)));
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) return false;
-
-  const imageRatio = image.naturalWidth / image.naturalHeight;
-  const viewportRatio = viewportWidth / viewportHeight;
-  let sourceX = 0;
-  let sourceY = 0;
-  let sourceWidth = image.naturalWidth;
-  let sourceHeight = image.naturalHeight;
-
-  if (imageRatio > viewportRatio) {
-    sourceWidth = image.naturalHeight * viewportRatio;
-    sourceX = (image.naturalWidth - sourceWidth) / 2;
-  } else {
-    sourceHeight = image.naturalWidth / viewportRatio;
-    sourceY = (image.naturalHeight - sourceHeight) / 2;
-  }
-
-  try {
-    context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, width, height);
-    backgroundSample = {
-      width,
-      height,
-      pixels: context.getImageData(0, 0, width, height).data,
-    };
-    return true;
-  } catch {
-    backgroundSample = null;
-    return false;
-  }
-}
-
-function sampleSurfaceColor(surface) {
-  if (!backgroundSample) return null;
-  const rect = surface.getBoundingClientRect();
-  if (rect.width < 1 || rect.height < 1) return null;
-
-  const viewportWidth = Math.max(1, window.innerWidth);
-  const viewportHeight = Math.max(1, window.innerHeight);
-  const left = Math.max(0, Math.min(backgroundSample.width - 1, Math.floor(rect.left / viewportWidth * backgroundSample.width)));
-  const top = Math.max(0, Math.min(backgroundSample.height - 1, Math.floor(rect.top / viewportHeight * backgroundSample.height)));
-  const right = Math.max(left + 1, Math.min(backgroundSample.width, Math.ceil(rect.right / viewportWidth * backgroundSample.width)));
-  const bottom = Math.max(top + 1, Math.min(backgroundSample.height, Math.ceil(rect.bottom / viewportHeight * backgroundSample.height)));
-  let red = 0;
-  let green = 0;
-  let blue = 0;
-  let count = 0;
-
-  for (let y = top; y < bottom; y += 1) {
-    for (let x = left; x < right; x += 1) {
-      const offset = (y * backgroundSample.width + x) * 4;
-      red += backgroundSample.pixels[offset];
-      green += backgroundSample.pixels[offset + 1];
-      blue += backgroundSample.pixels[offset + 2];
-      count += 1;
-    }
-  }
-
-  if (!count) return null;
-  return {
-    red: Math.round(red / count),
-    green: Math.round(green / count),
-    blue: Math.round(blue / count),
-  };
-}
-
-function applyGlassTones() {
-  if (!backgroundSample) {
-    fallbackGlassTones();
-    return;
-  }
-
-  glassSurfaces.forEach((surface) => {
-    const color = sampleSurfaceColor(surface);
-    if (!color) return;
-    const luminance = color.red * 0.2126 + color.green * 0.7152 + color.blue * 0.0722;
-    surface.dataset.glassTone = luminance >= 148 ? 'light' : 'dark';
-    surface.style.setProperty('--sample-rgb', `${color.red}, ${color.green}, ${color.blue}`);
-  });
-}
-
-function queueGlassSampling(rebuild = false) {
-  rebuildBackgroundSample ||= rebuild;
-  if (glassSampleFrame) return;
-  glassSampleFrame = requestAnimationFrame(() => {
-    glassSampleFrame = 0;
-    const shouldRebuild = rebuildBackgroundSample;
-    rebuildBackgroundSample = false;
-    if (shouldRebuild && !captureBackgroundSample()) fallbackGlassTones();
-    applyGlassTones();
-  });
-}
-
-for (const surface of glassSurfaces) {
-  let pointerFrame = 0;
-  let pointerX = 0;
-  let pointerY = 0;
-  surface.addEventListener('pointermove', (event) => {
-    if (reducedMotion.matches || event.pointerType === 'touch') return;
-    pointerX = event.clientX;
-    pointerY = event.clientY;
-    if (pointerFrame) return;
-    pointerFrame = requestAnimationFrame(() => {
-      pointerFrame = 0;
-      const rect = surface.getBoundingClientRect();
-      const x = Math.max(0, Math.min(rect.width, pointerX - rect.left));
-      const y = Math.max(0, Math.min(rect.height, pointerY - rect.top));
-      surface.style.setProperty('--pointer-x', `${x}px`);
-      surface.style.setProperty('--pointer-y', `${y}px`);
-      surface.style.setProperty('--shift-x', `${((x / rect.width) - 0.5) * 2.4}px`);
-      surface.style.setProperty('--shift-y', `${((y / rect.height) - 0.5) * 2.4}px`);
-      surface.dataset.interacting = 'true';
-    });
-  });
-  surface.addEventListener('pointerleave', () => {
-    if (pointerFrame) cancelAnimationFrame(pointerFrame);
-    pointerFrame = 0;
-    surface.removeAttribute('data-interacting');
-    surface.style.setProperty('--shift-x', '0px');
-    surface.style.setProperty('--shift-y', '0px');
+function replayMotion(element, className) {
+  if (!element || reducedMotion.matches) return;
+  element.classList.remove(className);
+  requestAnimationFrame(() => {
+    element.classList.add(className);
+    element.addEventListener('animationend', () => element.classList.remove(className), { once: true });
   });
 }
 
@@ -228,7 +88,9 @@ function loadBackground() {
     previousImage?.classList.remove('is-active');
     activeSceneImage = nextImage;
     refreshButton.disabled = false;
-    queueGlassSampling(true);
+    window.dispatchEvent(new CustomEvent('liquid-background-change', {
+      detail: { fromImage: previousImage, toImage: nextImage },
+    }));
     if (previousImage) {
       setTimeout(() => {
         if (previousImage !== activeSceneImage) previousImage.removeAttribute('src');
@@ -238,6 +100,11 @@ function loadBackground() {
   nextImage.onerror = () => {
     if (requestId !== backgroundRequest) return;
     refreshButton.disabled = false;
+    if (!previousImage) {
+      window.dispatchEvent(new CustomEvent('liquid-background-change', {
+        detail: { fromImage: null, toImage: null },
+      }));
+    }
     showToast(previousImage ? '背景加载失败，已保留当前图片' : '随机背景暂时不可用');
   };
   nextImage.crossOrigin = 'anonymous';
@@ -253,7 +120,6 @@ function hideInterface() {
   interfaceElement.classList.add('is-hidden');
   interfaceElement.setAttribute('aria-hidden', 'true');
   $('restore-ui').hidden = false;
-  queueGlassSampling();
   $('restore-ui').focus();
 }
 function restoreInterface() {
@@ -261,7 +127,6 @@ function restoreInterface() {
   interfaceElement.classList.remove('is-hidden');
   interfaceElement.removeAttribute('aria-hidden');
   $('restore-ui').hidden = true;
-  queueGlassSampling();
   $('hide-ui').focus();
 }
 $('hide-ui').addEventListener('click', hideInterface);
@@ -279,7 +144,13 @@ function activateJournalTab(tab, focus = false) {
     button.setAttribute('aria-selected', String(selected));
     button.tabIndex = selected ? 0 : -1;
   });
-  journalPanels.forEach((panel) => { panel.hidden = panel.id !== tab.getAttribute('aria-controls'); });
+  let activePanel = null;
+  journalPanels.forEach((panel) => {
+    panel.hidden = panel.id !== tab.getAttribute('aria-controls');
+    if (!panel.hidden) activePanel = panel;
+  });
+  replayMotion(tab, 'is-selecting');
+  replayMotion(activePanel, 'is-entering');
   try {
     localStorage.setItem('network-view', tab.id);
   } catch {
@@ -460,6 +331,7 @@ function selectPingTarget(id) {
   for (const button of tabs.children) {
     button.setAttribute('aria-pressed', String(button.dataset.target === id));
   }
+  replayMotion(tabs.querySelector(`[data-target="${id}"]`), 'is-selecting');
   $('ping-current').textContent = '— ms';
   $('ping-tone').removeAttribute('data-tone');
   $('ping-target-label').textContent = `${currentTarget().name} · 每秒更新`;
@@ -520,6 +392,7 @@ async function runPing(generation) {
   history.push(duration);
   $('ping-current').textContent = duration == null ? '超时' : `${duration} ms`;
   $('ping-tone').dataset.tone = duration == null ? 'bad' : rttTone(duration);
+  replayMotion(document.querySelector('.live-reading'), 'is-updating');
   renderCharts();
   if (monitorActive && !document.hidden) schedulePing(1000);
 }
@@ -545,15 +418,39 @@ document.addEventListener('visibilitychange', () => {
 });
 
 const chartDialog = $('chart-dialog');
+let chartCloseTimer = 0;
+
+function closeChartDialog() {
+  if (!chartDialog.open || chartDialog.classList.contains('is-closing')) return;
+  if (reducedMotion.matches) {
+    chartDialog.close();
+    return;
+  }
+  chartDialog.classList.add('is-closing');
+  clearTimeout(chartCloseTimer);
+  chartCloseTimer = setTimeout(() => {
+    chartDialog.close();
+    chartDialog.classList.remove('is-closing');
+  }, 180);
+}
+
 $('open-chart').addEventListener('click', () => {
   $('dialog-title').textContent = `${currentTarget().name} · 详细延迟历史`;
+  chartDialog.classList.remove('is-closing');
   chartDialog.showModal();
-  queueGlassSampling();
   requestAnimationFrame(renderCharts);
 });
-$('close-chart').addEventListener('click', () => chartDialog.close());
+$('close-chart').addEventListener('click', closeChartDialog);
 chartDialog.addEventListener('click', (event) => {
-  if (event.target === chartDialog) chartDialog.close();
+  if (event.target === chartDialog) closeChartDialog();
+});
+chartDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeChartDialog();
+});
+chartDialog.addEventListener('close', () => {
+  clearTimeout(chartCloseTimer);
+  chartDialog.classList.remove('is-closing');
 });
 
 function chartColor(name) {
@@ -667,6 +564,7 @@ function setSpeedControls(running) {
   $('speed-start').disabled = running;
   $('speed-cancel').disabled = !running;
   document.querySelectorAll('input[name="speed-size"]').forEach((input) => { input.disabled = running; });
+  document.querySelector('.speed-page')?.classList.toggle('is-running', running);
 }
 
 async function runSpeedTest() {
@@ -831,6 +729,3 @@ Promise.race([
 
 startMonitor();
 renderCharts();
-
-window.addEventListener('resize', () => queueGlassSampling(true), { passive: true });
-window.addEventListener('scroll', () => queueGlassSampling(), { passive: true });
