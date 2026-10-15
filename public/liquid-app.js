@@ -149,7 +149,11 @@ for (const surface of document.querySelectorAll('[data-glass]')) {
     const y = Math.max(0, Math.min(rect.height, pointerY - rect.top));
     surface.style.setProperty('--pointer-x', `${x}px`);
     surface.style.setProperty('--pointer-y', `${y}px`);
+    // Fed to the shader so the specular glint tracks the pointer like Apple's
+    // interactive glass, not just the CSS highlight.
+    surface.dataset.glint = `${Math.round(x)},${Math.round(y)}`;
     surface.dataset.interacting = 'true';
+    renderer.invalidate();
   };
 
   const resetPointer = () => {
@@ -157,8 +161,10 @@ for (const surface of document.querySelectorAll('[data-glass]')) {
     pointerFrame = 0;
     surface.removeAttribute('data-interacting');
     surface.removeAttribute('data-pressed');
+    surface.removeAttribute('data-glint');
     surface.style.setProperty('--pointer-x', '50%');
     surface.style.setProperty('--pointer-y', '16%');
+    renderer.invalidate();
   };
 
   surface.addEventListener('pointerenter', (event) => {
@@ -180,11 +186,13 @@ for (const surface of document.querySelectorAll('[data-glass]')) {
       pointerY = event.clientY;
       updatePointer();
     }
+    renderer.invalidate();
   });
   surface.addEventListener('pointerup', (event) => {
     surface.removeAttribute('data-pressed');
     if (surface.matches('button')) replayClass(surface, 'is-releasing');
     if (event.pointerType === 'touch') resetPointer();
+    renderer.invalidate();
   });
   surface.addEventListener('pointercancel', resetPointer);
   surface.addEventListener('pointerleave', resetPointer);
