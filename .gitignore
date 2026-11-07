@@ -138,3 +138,8 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# 本地 Agent / 编辑器个人配置
+.claude/settings.local.json
+.idea/
+.DS_Store

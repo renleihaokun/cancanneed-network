@@ -29,7 +29,14 @@ export function identifyISP(rawIsp: string, asn: number): ISPInfo {
   };
 
   // 1. 中国大陆运营商 - M6 修复：优先使用 ASN 判断，其次使用名称匹配
-  if (CHINA_TELECOM_ASNS.includes(asn) || isp.includes('chinanet') || isp.includes('telecom')) {
+  // 名称只匹配中国特有标识，不能用裸 "telecom"/"cable"，否则 British Telecom、
+  // Telecom Italia、海外 Cable 运营商会全部被误判成中国运营商。
+  if (
+    CHINA_TELECOM_ASNS.includes(asn) ||
+    isp.includes('chinanet') ||
+    isp.includes('china telecom') ||
+    isp.includes('chinatelecom')
+  ) {
     return { name: '中国电信', color: '#0066CC', bg: 'rgba(0, 102, 204, 0.1)' };
   }
   if (CHINA_UNICOM_ASNS.includes(asn) || isp.includes('unicom')) {
@@ -38,7 +45,7 @@ export function identifyISP(rawIsp: string, asn: number): ISPInfo {
   if (CHINA_MOBILE_ASNS.includes(asn) || isp.includes('cmcc') || isp.includes('tietong')) {
     return { name: '中国移动', color: '#0085D0', bg: 'rgba(0, 133, 208, 0.1)' };
   }
-  if (isp.includes('broadnet') || isp.includes('cable') || isp.includes('gehua')) {
+  if (isp.includes('broadnet') || isp.includes('gehua') || isp.includes('china cable')) {
     return { name: '中国广电', color: '#7CB342', bg: 'rgba(124, 179, 66, 0.15)' };
   }
   if (isp.includes('cernet')) {

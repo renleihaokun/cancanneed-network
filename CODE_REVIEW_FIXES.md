@@ -21,6 +21,9 @@
 **文件**: `src/handlers/ai.ts`  
 **修复方案**: 使用 `c.executionCtx.waitUntil()` 确保流式响应在 Worker 终止前完成
 
+> ⚠️ 该修复后来被回退成“游离 Promise”（代码注释写着“不使用 waitUntil”）。
+> 2026-11-07 已重新修复，见文末「第二轮修复」H1'。
+
 ```typescript
 // 修复前
 (async () => {
@@ -154,11 +157,11 @@ return new Response(html, {
 
 ### M5. 测速点列表缓存时间过长
 **文件**: `src/handlers/speed.ts`  
-**修复方案**: 缩短缓存时间到 5 分钟
+**修复方案**: 缩短缓存时间到 1 小时（与代码 `max-age=3600` 一致；测速点列表变动极少，1 小时可显著减少上游请求）
 
 ```typescript
 // 修复后
-'Cache-Control': 'public, max-age=300',
+'Cache-Control': 'public, max-age=3600',
 ```
 
 ### M6. ISP 识别逻辑可能误判
@@ -298,6 +301,75 @@ const cf = request.cf || {};
 2. 验证所有功能正常工作
 3. 部署到 Cloudflare Workers
 4. 监控生产环境日志
+
+---
+
+## 🔁 第二轮审查修复（2026-11-07）
+
+| 编号 | 问题 | 处理结果 |
+|------|------|----------|
+| H1' | AI 流式转发重新变成游离 Promise，且 `writer.close()` 失败会产生未处理 rejection | ✅ 恢复 `waitUntil`，并补齐断连/上游中断的清理 |
+| M1' | ISP 名称用裸 `telecom` / `cable` 子串匹配，British Telecom、Comcast Cable 会被误判成中国运营商 | ✅ 只保留中国特有标识 |
+| M2' | `bytes` 用 `parseInt`，`100abc` 被静默当成 100 | ✅ 改为纯正整数 + 安全整数校验 |
+| M3' | 测速与 AI 测试直接访问真实外网，离线不可运行、易 flaky | ✅ 全部 `stubGlobal('fetch')`，新增 `isp.test.ts` |
+| M4' | 本文档 H1 / M5 描述与代码不符 | ✅ 已按实际代码更正 |
+| L1' | `/api/ping` 每次请求打日志（前端每秒一次），测速也有 3 条过程日志 | ✅ 删除过程日志，只保留错误日志 |
+| L2' | handler 里手写 `Access-Control-Allow-Origin`，与 CORS 中间件重复 | ✅ 交给 `app.ts` 的 `/api/*` 中间件统一处理 |
+| L4' | `tlsVersion` / `tlsCipher` 注释写错 | ✅ 更正为协议版本 / 加密套件 |
+| L5' | `.claude/settings.local.json` 未忽略 | ✅ 已加入 `.gitignore` |
+
+### H1'. AI 流式生命周期
+
+```typescript
+const pump = (async () => {
+  try {
+    // ... 转发 SSE
+    await writer.close();
+  } catch (error) {
+    console.warn('[AI] Stream interrupted:', error);
+    await writer.abort(error).catch(() => undefined);
+  } finally {
+    // 上游未读完时主动取消，避免占用子请求配额
+    await reader.cancel().catch(() => undefined);
+  }
+})();
+
+try {
+  c.executionCtx.waitUntil(pump);
+} catch {
+  // 单元测试用 app.request() 没有 ExecutionContext，退化为普通 Promise
+}
+```
+
+### M1'. ISP 识别
+
+```typescript
+// 修复前：任何含 telecom 的组织都会被判成中国电信
+isp.includes('telecom')
+
+// 修复后：只认中国特有标识，其余交给 ASN
+isp.includes('chinanet') || isp.includes('china telecom') || isp.includes('chinatelecom')
+```
+
+### M2'. 测速 bytes 参数
+
+```typescript
+// 修复前：parseInt('100abc') === 100
+// 修复后
+if (!/^\d+$/.test(trimmedBytes) || !Number.isSafeInteger(bytes) || bytes <= 0) {
+  return errorResponse(c, 'bytes 需为正整数', 400, 'INVALID_BYTES');
+}
+```
+
+### 本轮刻意不做
+
+- **AI 接口限流**：`/api/analyze` 目前接的是免费模型，额度风险可接受，暂不引入 KV 依赖。若将来换成付费模型，务必补限流或在 Cloudflare WAF 上加 rate limiting 规则。
+- **AI 请求体的流式限长**：当前用 `content-length` + 解析后二次校验，对 `Content-Length` 缺失的分块请求仍会先整包读入。Workers 请求体上限 100 MB，风险有限，留待后续。
+
+### 第二轮验证
+
+- `npm run typecheck` 通过
+- `npm test` 76 项全部通过，且不依赖外网（总耗时 < 1s）
 
 ---
 

@@ -39,7 +39,7 @@ export async function analyze(c: Context<{ Bindings: Env }>) {
       return errorResponse(c, '请求数据过大', 413, 'PAYLOAD_TOO_LARGE');
     }
 
-    const apiKey = c.env.ZHIPU_API_KEY;
+    const apiKey = c.env?.ZHIPU_API_KEY;
 
     if (!apiKey) {
       console.error('[AI] ZHIPU_API_KEY not configured');
@@ -87,15 +87,20 @@ export async function analyze(c: Context<{ Bindings: Env }>) {
       return errorResponse(c, 'AI 服务暂时不可用，请稍后重试', 502, 'AI_UPSTREAM_ERROR');
     }
 
+    if (!zhipuResponse.body) {
+      return errorResponse(c, 'AI 服务暂时不可用，请稍后重试', 502, 'AI_EMPTY_STREAM');
+    }
+
     // 创建流式响应
-    const { readable, writable } = new TransformStream();
+    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
     const writer = writable.getWriter();
-    const reader = zhipuResponse.body!.getReader();
+    const reader = zhipuResponse.body.getReader();
     const decoder = new TextDecoder();
     const encoder = new TextEncoder();
 
-    // 直接处理流式数据，不使用 waitUntil
-    (async () => {
+    // 转发循环必须挂到 waitUntil：否则客户端断开或 Worker 提前回收时，
+    // writer 会抛未处理的 rejection，响应也可能被截断。
+    const pump = (async () => {
       let buffer = '';
       try {
         while (true) {
@@ -114,7 +119,7 @@ export async function analyze(c: Context<{ Bindings: Env }>) {
 
               try {
                 const data = JSON.parse(jsonStr);
-                const content = data.choices[0]?.delta?.content || '';
+                const content = data.choices?.[0]?.delta?.content || '';
                 if (content) {
                   await writer.write(encoder.encode(content));
                 }
@@ -124,13 +129,23 @@ export async function analyze(c: Context<{ Bindings: Env }>) {
             }
           }
         }
-      } catch (error) {
-        console.error('[AI] Stream processing error:', error);
-        await writer.abort(error);
-      } finally {
         await writer.close();
+      } catch (error) {
+        // 客户端提前关闭或上游中断：终止写入端并释放上游连接。
+        console.warn('[AI] Stream interrupted:', error);
+        await writer.abort(error).catch(() => undefined);
+      } finally {
+        // 上游未读完时主动取消，避免占用 Worker 的子请求配额。
+        await reader.cancel().catch(() => undefined);
       }
     })();
+
+    try {
+      // 测试环境（app.request 无 ExecutionContext）会抛错，此时退化为普通的游离 Promise。
+      c.executionCtx.waitUntil(pump);
+    } catch {
+      // 忽略：pump 自身已捕获全部异常，不会产生未处理的 rejection。
+    }
 
     return new Response(readable, {
       headers: {

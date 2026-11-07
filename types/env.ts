@@ -35,9 +35,9 @@ export interface CfProperties {
   clientTcpRtt?: number;
   /** HTTP 协议版本 */
   httpProtocol?: string;
-  /** TLS 版本 */
+  /** TLS 协议版本，如 TLSv1.3 */
   tlsVersion?: string;
-  /** 是否使用 TLS */
+  /** TLS 加密套件名称，如 AEAD-AES128-GCM-SHA256 */
   tlsCipher?: string;
 }
 

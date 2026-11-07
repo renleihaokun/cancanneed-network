@@ -8,12 +8,16 @@
 
 | 测试文件 | 测试数量 | 测试内容 |
 |----------|----------|----------|
-| `ip.test.ts` | 10 | IP 信息查询接口 |
+| `ip.test.ts` | 9 | IP 信息查询接口 |
 | `ping.test.ts` | 4 | Ping 健康检查接口 |
-| `speed.test.ts` | 10 | 测速相关接口 |
-| `ai.test.ts` | 8 | AI 分析接口 |
-| `routes.test.ts` | 11 | 路由兼容性和安全响应头 |
-| **总计** | **43** | - |
+| `speed.test.ts` | 16 | 测速相关接口（上游 fetch 已 mock） |
+| `ai.test.ts` | 12 | AI 分析接口（上游 fetch 已 mock） |
+| `routes.test.ts` | 16 | 路由兼容性、Assets 回退与安全响应头 |
+| `isp.test.ts` | 14 | ISP 识别与误判回归 |
+| `liquid-glass.test.ts` | 5 | 前端布局/色调纯函数 |
+| **总计** | **76** | - |
+
+> 所有测试都通过 `vi.stubGlobal('fetch', ...)` 隔离外网，断网环境也能稳定跑完。
 
 ---
 
@@ -46,9 +50,11 @@ src/
 ├── __tests__/
 │   ├── ip.test.ts           # IP 接口测试
 │   ├── ping.test.ts         # Ping 接口测试
-│   ├── speed.test.ts        # 测速接口测试
-│   ├── ai.test.ts           # AI 分析接口测试
-│   └── routes.test.ts       # 路由兼容性测试
+│   ├── speed.test.ts        # 测速接口测试（mock 上游）
+│   ├── ai.test.ts           # AI 分析接口测试（mock 上游）
+│   ├── routes.test.ts       # 路由兼容性与安全头测试
+│   ├── isp.test.ts          # ISP 识别测试
+│   └── liquid-glass.test.ts # 前端纯函数测试
 ├── handlers/
 ├── services/
 ├── routes/
@@ -72,43 +78,63 @@ src/
 **异常情况测试：**
 - ✅ 当没有 CF-Connecting-IP 时应返回默认 IP
 - ✅ 应正确处理空的 CF-Connecting-IP
+- ✅ 动态 IP 信息不应被公共缓存
 
 ### Ping 接口测试 (`ping.test.ts`)
 
 - ✅ 应返回 pong
 - ✅ 应返回正确的 Content-Type
 - ✅ 应设置正确的缓存控制头
-- ✅ 应设置 CORS 头
+- ✅ 应设置 CORS 头（由 `/api/*` 中间件统一注入）
 
 ### 测速接口测试 (`speed.test.ts`)
 
-**下载测速测试：**
+**下载测速测试（上游 fetch 全部 mock）：**
 - ✅ 应拒绝非 GET 请求
 - ✅ 应处理 OPTIONS 预检请求
 - ✅ 应拒绝无效的 bytes 参数
+- ✅ 应拒绝带非数字后缀的 bytes 参数（`100abc` → 400）
+- ✅ 应拒绝超出安全整数范围的 bytes 参数
 - ✅ 应拒绝无效的 size 参数
-- ✅ 应接受有效的 size 参数
+- ✅ 应接受有效的 size 参数并转发给上游
 - ✅ 应接受有效的 bytes 参数
+- ✅ 应把上游错误映射为 502
+- ✅ 应透传上游的 Content-Type 并禁止缓存
 - ✅ 应设置正确的 CORS 头
 
 **测速点列表测试：**
-- ✅ 应返回测速点列表
+- ✅ 应返回并中文化测速点列表
 - ✅ 应设置正确的缓存控制头
-- ✅ 应设置正确的 Content-Type
+- ✅ 应在上游失败时返回 502
+- ✅ 应在上游网络异常时返回 500
+- ✅ 应调用 Cloudflare 测速点接口
 
 ### AI 分析接口测试 (`ai.test.ts`)
 
 **正常情况测试：**
+- ✅ 应转发流式文本并过滤 SSE 协议帧
+- ✅ 应忽略无法解析的 SSE 数据块
 - ✅ 应拒绝非 POST 请求
-- ✅ 应接受有效的请求数据
-- ✅ 应返回流式响应
 
 **异常情况测试：**
 - ✅ 应拒绝无效的 JSON 格式
 - ✅ 应拒绝空请求体
 - ✅ 应拒绝非对象类型的请求体
 - ✅ 应拒绝数组类型的请求体
-- ✅ 应正确处理超时情况
+- ✅ 应拒绝超大请求体（413）
+- ✅ 未配置 ZHIPU_API_KEY 时应返回 500
+- ✅ 应把上游错误映射为 502 且不泄露细节
+- ✅ 上游请求中断时应返回 500
+- ✅ 上游返回空 body 时应返回 502
+
+### ISP 识别测试 (`isp.test.ts`)
+
+- ✅ ASN 优先：中国电信 / 联通 / 移动
+- ✅ 名称匹配：CHINANET、中国广电、教育网
+- ✅ 回归：British Telecom / Telecom Italia 不会被判成中国电信
+- ✅ 回归：Comcast Cable 不会被判成中国广电
+- ✅ Google 与 Google Cloud、AWS、Azure、Cloudflare WARP
+- ✅ 未命中规则时返回原始组织名
 
 ### 路由兼容性测试 (`routes.test.ts`)
 
@@ -119,9 +145,11 @@ src/
 - ✅ 应重定向 /?act=speed_locations 到 /api/legacy
 - ✅ 应重定向 /?act=analyze 到 /api/legacy
 
-**新路由测试：**
+**新路由与静态资源测试：**
 - ✅ 应正确处理 /api/ip
 - ✅ 应正确处理 /api/ping
+- ✅ 首页应交给 Workers Assets 且不包含动态 IP
+- ✅ 非 API 静态路径应回退到 Workers Assets
 
 **404 处理测试：**
 - ✅ 应返回 404 对于未知路由
@@ -130,8 +158,9 @@ src/
 **安全响应头测试：**
 - ✅ 应设置 X-Content-Type-Options
 - ✅ 应设置 X-Frame-Options
-- ✅ 应设置 X-XSS-Protection
+- ✅ 不应设置过时的 X-XSS-Protection
 - ✅ 应设置 Referrer-Policy
+- ✅ 应设置 CSP 与 Permissions-Policy
 
 ---
 
@@ -234,6 +263,31 @@ npm test -- ip.test.ts
 npm test -- -t "应返回 IP 信息"
 ```
 
+### 需要访问外网的接口怎么测
+
+不要真的打外网。用 `vi.stubGlobal('fetch', ...)` 把上游换掉，断言我们自己的逻辑（参数校验、状态码映射、响应头、流式转发）：
+
+```typescript
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import app from '../app';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+it('上游失败时应映射为 502', async () => {
+  const fetchMock = vi.fn(async () => new Response('boom', { status: 503 }));
+  vi.stubGlobal('fetch', fetchMock);
+
+  const res = await app.request('/api/speed/download?bytes=1000000');
+  expect(res.status).toBe(502);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+```
+
+需要 bindings（比如 `ZHIPU_API_KEY`）时传给第三个参数：`app.request(path, init, { ZHIPU_API_KEY: 'test-key' })`。
+
 ---
 
 ## ✅ 最佳实践
@@ -243,6 +297,7 @@ npm test -- -t "应返回 IP 信息"
 3. **完整的断言**：验证响应状态码、响应头、响应数据
 4. **边界条件**：测试正常情况和异常情况
 5. **保持简单**：每个测试用例只测试一个功能点
+6. **不碰外网**：任何 `fetch` 到第三方的逻辑都要 mock，保证离线可跑
 
 ---
 
@@ -254,4 +309,4 @@ npm test -- -t "应返回 IP 信息"
 
 ---
 
-**最后更新**: 2026-06-10
+**最后更新**: 2026-11-07

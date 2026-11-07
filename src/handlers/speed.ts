@@ -48,41 +48,26 @@ function parseSpeedSizeParam(param: string): number | null {
  * @returns 测速数据流响应
  */
 export async function download(c: Context) {
-  console.log('[Speed] Download test started');
-
   const request = c.req.raw;
-  const baseHeaders: Record<string, string> = {
-    'Access-Control-Allow-Origin': '*',
-  };
 
-  // 处理 CORS 预检请求
-  if (request.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        ...baseHeaders,
-        'Access-Control-Allow-Methods': 'GET, OPTIONS',
-        'Access-Control-Max-Age': '86400',
-      },
-    });
-  }
-
+  // CORS 统一由 app.ts 的 /api/* 中间件处理，这里不再重复设置响应头。
   // 仅允许 GET 请求
   if (request.method !== 'GET') {
-    return new Response('Method Not Allowed', {
-      status: 405,
-      headers: baseHeaders,
-    });
+    return new Response('Method Not Allowed', { status: 405 });
   }
 
   const url = new URL(request.url);
   const rawBytes = url.searchParams.get('bytes');
   let bytes: number;
 
-  // 解析下载字节数
+  // 解析下载字节数：必须是纯正整数，避免 parseInt("100abc") 被静默当成 100
   if (rawBytes != null && rawBytes !== '') {
-    bytes = parseInt(rawBytes, 10);
-    if (!Number.isFinite(bytes) || bytes <= 0) {
+    const trimmedBytes = rawBytes.trim();
+    if (!/^\d+$/.test(trimmedBytes)) {
+      return errorResponse(c, 'bytes 需为正整数', 400, 'INVALID_BYTES');
+    }
+    bytes = Number(trimmedBytes);
+    if (!Number.isSafeInteger(bytes) || bytes <= 0) {
       return errorResponse(c, 'bytes 无效', 400, 'INVALID_BYTES');
     }
   } else {
@@ -96,8 +81,6 @@ export async function download(c: Context) {
 
   // 限制字节数范围
   bytes = Math.min(Math.max(bytes, SPEED_MIN_BYTES), SPEED_MAX_BYTES);
-
-  console.log(`[Speed] Downloading ${bytes} bytes`);
 
   // 代理 Cloudflare 测速接口
   const targetUrl = `https://speed.cloudflare.com/__down?bytes=${bytes}`;
@@ -119,9 +102,7 @@ export async function download(c: Context) {
   const contentLength = upstream.headers.get('content-length');
   if (contentLength) out.set('content-length', contentLength);
   out.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  out.set('Access-Control-Allow-Origin', '*');
 
-  console.log('[Speed] Download test completed');
   return new Response(upstream.body, { status: upstream.status, headers: out });
 }
 
@@ -132,12 +113,6 @@ export async function download(c: Context) {
  * @returns 测速点列表 JSON 响应
  */
 export async function locations(c: Context) {
-  console.log('[Speed] Fetching locations');
-
-  const baseHeaders: Record<string, string> = {
-    'Access-Control-Allow-Origin': '*',
-  };
-
   try {
     const response = await fetch('https://speed.cloudflare.com/locations', {
       headers: { referer: 'https://speed.cloudflare.com/' },
@@ -155,7 +130,6 @@ export async function locations(c: Context) {
       headers: {
         'Content-Type': 'application/json;charset=UTF-8',
         'Cache-Control': 'public, max-age=3600',
-        ...baseHeaders,
       },
     });
   } catch (e: any) {
