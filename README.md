@@ -225,9 +225,18 @@ npm test
 npm run deploy
 ```
 
+> ⚠️ **改依赖前先看这条**：`package-lock.json` 必须用 npm 10.x 生成（Cloudflare 构建环境是 npm 10.9.2）。
+> 本机如果是 npm 11+，直接 `npm install` 会把 lock 改写成 npm 10 不认的样子，构建会以
+> `npm ci` 的 `EUSAGE` / `Missing: ... from lock file` 失败。
+> 需要增删依赖时用 `npx npm@10.9.2 install`，或者提交前把 `package-lock.json` 还原。
+
 ---
 
 ## 📝 更新日志
+
+### 2026-11-14
+- 修复 `package-lock.json` 与 `package.json` 不同步导致的 Cloudflare 构建失败
+- 移除未使用的 `@cloudflare/vitest-pool-workers`
 
 ### 2026-07-31
 - 前端迁移至 Cloudflare Workers Assets，页面与访问者数据彻底分离
