@@ -11,11 +11,11 @@
 | `ip.test.ts` | 9 | IP 信息查询接口 |
 | `ping.test.ts` | 4 | Ping 健康检查接口 |
 | `speed.test.ts` | 19 | 测速相关接口（上游 fetch 已 mock，覆盖完整字段与未翻译回退） |
-| `ai.test.ts` | 14 | AI 分析接口（上游 fetch 已 mock，覆盖旧 POST 兼容和更多非法请求体） |
+| `ai.test.ts` | 15 | AI 分析接口（上游 fetch 已 mock，覆盖旧 POST 兼容和更多非法请求体） |
 | `routes.test.ts` | 19 | 路由兼容性、双域名、Assets 回退、Analytics CSP 与错误处理 |
 | `isp.test.ts` | 14 | ISP 识别与误判回归 |
 | `liquid-glass.test.ts` | 5 | 前端布局/色调纯函数 |
-| **总计** | **84** | - |
+| **总计** | **85** | - |
 
 > 所有测试都通过 `vi.stubGlobal('fetch', ...)` 隔离外网，断网环境也能稳定跑完。
 
@@ -140,6 +140,7 @@ src/
 - ✅ 应拒绝非对象类型的请求体
 - ✅ 应拒绝数组类型的请求体
 - ✅ 应拒绝超大请求体（413）
+- ✅ Content-Length 缺失时仍拒绝超大请求体
 - ✅ 未配置 ZHIPU_API_KEY 时应返回 500
 - ✅ 应把上游错误映射为 502 且不泄露细节
 - ✅ 上游请求中断时应返回 500

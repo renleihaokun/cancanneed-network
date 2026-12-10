@@ -372,7 +372,7 @@ if (!/^\d+$/.test(trimmedBytes) || !Number.isSafeInteger(bytes) || bytes <= 0) {
 
 - `npm run typecheck` 通过
 - `npm test` 当时 76 项全部通过，且不依赖外网（总耗时 < 1s）
-- **2026-12-09 已升级到 Vitest 5，2026-12-10 当前为 84 项；本行保留为历史记录。**
+- **2026-12-09 已升级到 Vitest 5，2026-12-10 当前为 85 项；本行保留为历史记录。**
 
 ---
 

@@ -102,6 +102,20 @@ describe('AI API', () => {
       expect(nullRes.status).toBe(400);
       expect(fetchMock).not.toHaveBeenCalled();
     });
+    it('Content-Length 未提供时也拒绝超大请求体', async () => {
+      const fetchMock = stubFetch(async () => sseResponse(['data: [DONE]\n\n']));
+      const huge = JSON.stringify({ padding: 'x'.repeat(20_000) });
+      const res = await app.request('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: huge,
+      }, ENV);
+      expect(res.status).toBe(413);
+      const data = await res.json() as { error: { code: string } };
+      expect(data.error.code).toBe('PAYLOAD_TOO_LARGE');
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it('未配置 ZHIPU_API_KEY 时应返回 500', async () => {
       const fetchMock = stubFetch(async () => sseResponse(['data: [DONE]\n\n']));
 
