@@ -39,8 +39,17 @@ async function checkBase(base) {
   const html = (await home.text()).toLowerCase();
   assert(html.includes('static.cloudflareinsights.com'), 'analytics script missing in HTML');
 
-  // Cloudflare may serve a cached HTML response with an older CSP. The deployed
-  // source must always allow Analytics; the live pages are checked separately below.
+  const liveCsp = header(home, 'content-security-policy');
+  const liveScriptSrc = liveCsp.split(';').map((part) => part.trim()).find((part) => part.startsWith('script-src')) || '';
+  const liveConnectSrc = liveCsp.split(';').map((part) => part.trim()).find((part) => part.startsWith('connect-src')) || '';
+  if (liveScriptSrc.includes('static.cloudflareinsights.com') && liveConnectSrc.includes('cloudflareinsights.com')) {
+    console.log('live CSP: Analytics allowed');
+  } else if (liveCsp) {
+    console.warn('live CSP: Analytics not yet present (stale edge cache or deployment not promoted)');
+  } else {
+    throw new Error('home is missing Content-Security-Policy');
+  }
+
   assert(header(home, 'x-content-type-options') === 'nosniff', 'missing nosniff');
   assert(header(home, 'x-frame-options') === 'DENY', 'missing frame denial');
 
