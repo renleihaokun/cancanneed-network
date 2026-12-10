@@ -4,7 +4,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import app from '../app';
+import app, { errorMessage } from '../app';
+import { Hono } from 'hono';
 
 describe('路由兼容性', () => {
   // 测试旧路由重定向
@@ -73,6 +74,18 @@ describe('路由兼容性', () => {
       expect(res.status).toBe(200);
     });
 
+    it('两个公开域名均可直接访问完整 API 且不重定向', async () => {
+      for (const origin of ['https://ip.nemui.cn', 'https://ipv4.4848488.xyz']) {
+        const res = await app.request(origin + '/api/ip', {
+          method: 'GET',
+          headers: { host: new URL(origin).host },
+        });
+        expect(res.status).toBe(200);
+        expect(res.headers.get('content-type')).toContain('application/json');
+        expect(res.headers.get('location')).toBeNull();
+      }
+    });
+
     it('首页应交给 Workers Assets 且不包含动态 IP', async () => {
       const assets = {
         fetch: async () => new Response('<!doctype html><title>静态首页</title>', {
@@ -83,7 +96,9 @@ describe('路由兼容性', () => {
       const res = await app.request('/', {}, { ASSETS: assets });
       expect(res.status).toBe(200);
       expect(await res.text()).toContain('静态首页');
-      expect(res.headers.get('content-security-policy')).toContain("script-src 'self'");
+      const csp = res.headers.get('content-security-policy') || '';
+      expect(csp).toContain("script-src 'self' https://static.cloudflareinsights.com");
+      expect(csp).toContain('https://cloudflareinsights.com');
     });
 
     it('非 API 静态路径应回退到 Workers Assets', async () => {
@@ -119,6 +134,29 @@ describe('路由兼容性', () => {
   });
 
   // 测试安全响应头
+  describe('错误处理', () => {
+    it('非 Error 异常也能正确提取消息', () => {
+      expect(errorMessage('non-error failure')).toBe('non-error failure');
+      expect(errorMessage(42)).toBe('42');
+      expect(errorMessage(new Error('normal failure'))).toBe('normal failure');
+    });
+
+    it('独立应用的非 Error 异常返回统一 JSON 500', async () => {
+      const isolated = new Hono();
+      isolated.get('/boom', () => {
+        throw 'non-error failure';
+      });
+      isolated.onError((err: unknown, c) => {
+        expect(errorMessage(err)).toBe('non-error failure');
+        return c.json({ error: { code: 'INTERNAL_ERROR' } }, 500);
+      });
+      const res = await isolated.request('/boom');
+      expect(res.status).toBe(500);
+      const data = await res.json() as { error: { code: string } };
+      expect(data.error.code).toBe('INTERNAL_ERROR');
+    });
+  });
+
   describe('安全响应头', () => {
     it('应设置 X-Content-Type-Options', async () => {
       const res = await app.request('/api/ping', {
@@ -152,9 +190,14 @@ describe('路由兼容性', () => {
       expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
     });
 
-    it('应设置 CSP 与 Permissions-Policy', async () => {
+    it('应设置完整的安全响应头', async () => {
       const res = await app.request('/api/ping');
-      expect(res.headers.get('content-security-policy')).toContain("default-src 'self'");
+      const csp = res.headers.get('content-security-policy') || '';
+      expect(csp).toContain("default-src 'self'");
+      expect(csp).toContain('https://static.cloudflareinsights.com');
+      expect(csp).toContain("script-src 'self' https://static.cloudflareinsights.com");
+      expect(csp).toContain('connect-src');
+      expect(csp).toContain('https://cloudflareinsights.com');
       expect(res.headers.get('permissions-policy')).toContain('geolocation=()');
     });
   });

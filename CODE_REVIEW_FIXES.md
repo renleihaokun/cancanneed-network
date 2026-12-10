@@ -1,4 +1,6 @@
-# Code Review 修复记录
+# Code Review 修复记录（历史）
+
+> **非现行规范**：本文记录不同日期的审查与修复过程，只用于追溯历史；API、安全头、缓存和部署行为以 README、REFACTORING、TESTING 及当前测试为准。
 
 **修复日期**: 2026-06-10  
 **修复人**: Claude Code
@@ -98,7 +100,7 @@ app.use('/*', async (c, next) => {
   await next();
   c.res.headers.set('X-Content-Type-Options', 'nosniff');
   c.res.headers.set('X-Frame-Options', 'DENY');
-  c.res.headers.set('X-XSS-Protection', '1; mode=block');
+  // 历史上曾尝试设置；现行实现已移除过时的 X-XSS-Protection，见 src/app.ts 与 routes.test.ts。
   c.res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
 });
 ```
@@ -143,7 +145,7 @@ try {
 
 ### M4. 页面缓存策略不一致
 **文件**: `src/routes/pages.ts`  
-**修复方案**: 添加 5 分钟缓存
+**历史方案**: 曾考虑添加 5 分钟页面缓存。当前页面经 Workers Assets 提供，并由 Worker 统一注入安全头；不应把访问者相关信息写入静态页面。
 
 ```typescript
 // 修复后
@@ -369,8 +371,9 @@ if (!/^\d+$/.test(trimmedBytes) || !Number.isSafeInteger(bytes) || bytes <= 0) {
 ### 第二轮验证
 
 - `npm run typecheck` 通过
-- `npm test` 76 项全部通过，且不依赖外网（总耗时 < 1s）
+- `npm test` 当时 76 项全部通过，且不依赖外网（总耗时 < 1s）
+- **2026-12-09 已升级到 Vitest 5，2026-12-10 当前为 84 项；本行保留为历史记录。**
 
 ---
 
-**修复完成** ✅
+**历史记录结束：当前规范请以 README、REFACTORING、TESTING 与测试为准。**

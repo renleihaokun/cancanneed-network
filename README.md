@@ -2,7 +2,14 @@
 看看你的  
 网！
 
-### 如需使用 AI 功能，请先在cloudflare workers secrets中配置ZHIPU_API_KEY="你的密钥"
+### 主站与备用站
+
+- 主站：[https://ip.nemui.cn](https://ip.nemui.cn)
+- 备用站：[https://ipv4.4848488.xyz](https://ipv4.4848488.xyz)
+
+两个域名都直接提供完整页面和 API，不做互相跳转。
+
+### 如需使用 AI 功能，请先在 Cloudflare Workers secrets 中配置 `ZHIPU_API_KEY="你的密钥"`
 
 ---
 
@@ -14,7 +21,7 @@
 
 **新路由（推荐）**：使用 RESTful 风格的路由，更加规范和清晰。
 
-**旧路由兼容**：旧的 `/?act=xxx` 路由仍然可用，系统会自动重定向到新路由。
+**旧路由兼容**：旧的 `/?act=xxx` 路由仍然可用。GET 请求先重定向到 `/api/legacy?act=xxx`，再由兼容处理器分发；`analyze` 旧接口必须使用 POST。
 
 ---
 
@@ -28,7 +35,7 @@
 
 **示例请求**:
 ```bash
-curl "https://ip.haokun.me/api/ip"
+curl "https://ip.nemui.cn/api/ip"
 ```
 
 **响应示例**:
@@ -80,7 +87,7 @@ curl "https://ip.haokun.me/api/ip"
 
 **示例请求**:
 ```bash
-curl "https://ip.haokun.me/api/ping"
+curl "https://ip.nemui.cn/api/ping"
 ```
 
 **响应示例**:
@@ -109,18 +116,19 @@ pong
 **示例请求**:
 ```bash
 # 使用 size 参数
-curl "https://ip.haokun.me/api/speed/download?size=50m"
+curl "https://ip.nemui.cn/api/speed/download?size=50m"
 
 # 使用 bytes 参数
-curl "https://ip.haokun.me/api/speed/download?bytes=50000000"
+curl "https://ip.nemui.cn/api/speed/download?bytes=50000000"
 ```
 
 **响应**: 返回指定大小的随机数据流，用于测量下载速度。
 
 **限制**:
 
-- 最小下载量：1MB
-- 最大下载量：200MB
+- 最小下载量：1 MB
+- 最大下载量：200 MB
+- 这是公开代理端点，请勿用于持续压测或批量滥用
 
 ---
 
@@ -134,24 +142,32 @@ curl "https://ip.haokun.me/api/speed/download?bytes=50000000"
 
 **示例请求**:
 ```bash
-curl "https://ip.haokun.me/api/speed/locations"
+curl "https://ip.nemui.cn/api/speed/locations"
 ```
 
 **响应示例**:
 ```json
 [
   {
+    "iata": "NRT",
+    "lat": 35.772,
+    "lon": 140.393,
+    "cca2": "JP",
     "region": "亚洲",
     "city": "东京"
   },
   {
+    "iata": "LAX",
+    "lat": 33.9425,
+    "lon": -118.408,
+    "cca2": "US",
     "region": "北美洲",
     "city": "洛杉矶"
   }
 ]
 ```
 
-**用途**: 获取 Cloudflare 全球测速点列表（已翻译为中文）。
+**用途**: 获取 Cloudflare 全球测速点列表，保留 `iata`、经纬度、国家代码等字段，并尽可能把 `region`、`city` 翻译为中文；未命中映射时保留上游英文。
 
 ---
 
@@ -178,7 +194,7 @@ curl "https://ip.haokun.me/api/speed/locations"
 
 **示例请求**:
 ```bash
-curl -X POST "https://ip.haokun.me/api/analyze" \
+curl -X POST "https://ip.nemui.cn/api/analyze" \
   -H "Content-Type: application/json" \
   -d '{
     "connection_ip": "192.168.1.1",
@@ -199,15 +215,44 @@ curl -X POST "https://ip.haokun.me/api/analyze" \
 
 | 旧路由 | 新路由 | 说明 |
 | :--- | :--- | :--- |
-| `/?act=get_ip_info` | `/api/ip` | IP 信息查询 |
-| `/?act=ping` | `/api/ping` | Ping 健康检查 |
-| `/?act=speed_down` | `/api/speed/download` | 下载测速 |
-| `/?act=speed_locations` | `/api/speed/locations` | 测速点列表 |
-| `/?act=analyze` | `/api/analyze` | AI 分析 |
+| `/?act=get_ip_info` | `/api/ip` | 经 `/api/legacy` 分发 |
+| `/?act=ping` | `/api/ping` | 经 `/api/legacy` 分发 |
+| `/?act=speed_down` | `/api/speed/download` | 经 `/api/legacy` 分发 |
+| `/?act=speed_locations` | `/api/speed/locations` | 经 `/api/legacy` 分发 |
+| `/?act=analyze` | `/api/analyze` | POST；经 `/api/legacy` 分发 |
 
-**注意**: 旧路由仍然可用，系统会自动重定向到新路由。建议使用新路由以获得更好的性能。
+**注意**: `/?act=xxx` 会先重定向到 `/api/legacy?act=xxx`，由兼容处理器分发。`analyze` 的旧接口必须使用 POST。新代码建议直接使用 `/api/*`。
 
 ---
+
+## 🔒 运行与安全说明
+
+- `/api/speed/download` 是公开代理端点，最大单次下载 200 MB；请勿用于持续压测或批量滥用。
+- `/api/analyze` 使用 GLM 免费模型，不设应用层限流；如果未来切换为付费模型，应先在 Cloudflare WAF/Rate Limiting 或 Worker 层增加配额保护。
+- 页面会访问 icanhazip、ipapi.co 和 Cloudflare；详细数据流见 [`docs/PRIVACY.md`](docs/PRIVACY.md)。
+- 线上部署后运行 `npm run smoke:production` 检查主站与备用站。
+
+## 📚 仓库文档
+
+- [架构说明](REFACTORING.md)
+- [测试指南](TESTING.md)
+- [贡献指南](CONTRIBUTING.md)
+- [隐私说明](docs/PRIVACY.md)
+- [故障排查](docs/TROUBLESHOOTING.md)
+- [历史审查记录](CODE_REVIEW_FIXES.md)
+- [Liquid Glass 调研](docs/research/LIQUID_GLASS_SURVEY.md)
+
+---
+
+## 🧰 工具链
+
+- Node.js 24
+- npm `10.9.2`（`packageManager` 固定）
+- Hono `5.0.0`
+- Vitest `5.1.2` + `@vitest/coverage-v8` `5.1.2`
+- Wrangler `4.172.1`
+- TypeScript `7.0.2`
+- Worker 运行时类型由 `wrangler types` 生成到 `worker-configuration.d.ts`
 
 ## 🛠️ 本地开发
 
@@ -218,21 +263,29 @@ npm ci
 # 本地开发
 npm run dev
 
-# 运行测试
+# 轻量检查 + 测试
+npm run lint
+npm run typecheck
+npm run types:check
 npm test
+npm run test:coverage
+
+# 部署前检查
+npm run deploy:check
 
 # 部署到 Cloudflare
 npm run deploy
 ```
 
-> ⚠️ **改依赖前先看这条**：`package-lock.json` 必须用 npm 10.x 生成（Cloudflare 构建环境是 npm 10.9.2）。
-> 本机如果是 npm 11+，直接 `npm install` 会把 lock 改写成 npm 10 不认的样子，构建会以
-> `npm ci` 的 `EUSAGE` / `Missing: ... from lock file` 失败。
-> 需要增删依赖时用 `npx npm@10.9.2 install`，或者提交前把 `package-lock.json` 还原。
-
 ---
 
 ## 📝 更新日志
+
+### 2026-12-09
+- 升级 Hono 5、Vitest 5、Wrangler 4、TypeScript 7 与 Workers 类型
+- 修复 Cloudflare Web Analytics 的 CSP 白名单
+- 增加 CI、部署前检查与双域名生产 smoke test
+- 统一文档、隐私说明、故障排查和测试覆盖
 
 ### 2026-11-14
 - 修复 `package-lock.json` 与 `package.json` 不同步导致的 Cloudflare 构建失败

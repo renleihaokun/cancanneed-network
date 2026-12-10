@@ -16,7 +16,7 @@ function serveAsset(c: Context<{ Bindings: Env }>) {
   return c.env.ASSETS.fetch(c.req.raw);
 }
 
-pages.get('/', (c) => {
+pages.get('/', async (c) => {
   const action = c.req.query('act');
   if (action) {
     const url = new URL(c.req.url);

@@ -29,7 +29,7 @@ api.get('/speed/locations', speedHandler.locations);
 api.post('/analyze', aiHandler.analyze);
 
 // 兼容旧路由（/?act=xxx）
-api.get('/legacy', (c) => {
+api.get('/legacy', async (c) => {
   const action = c.req.query('act');
   console.log(`[Legacy Route] action: ${action}`);
 

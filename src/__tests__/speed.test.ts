@@ -156,8 +156,8 @@ describe('Speed API', () => {
     it('应返回并中文化测速点列表', async () => {
       stubFetch(async () => new Response(
         JSON.stringify([
-          { region: 'Asia Pacific', city: 'Tokyo' },
-          { region: 'Europe', city: 'Frankfurt' },
+          { iata: 'NRT', lat: 35.772, lon: 140.393, cca2: 'JP', region: 'Asia Pacific', city: 'Tokyo' },
+          { iata: 'FRA', lat: 50.026, lon: 8.543, cca2: 'DE', region: 'Europe', city: 'Frankfurt' },
         ]),
         { headers: { 'content-type': 'application/json' } }
       ));
@@ -166,13 +166,43 @@ describe('Speed API', () => {
 
       expect(res.status).toBe(200);
       expect(res.headers.get('content-type')).toContain('application/json');
-      const data = await res.json() as Array<{ region: string; city: string }>;
+      const data = await res.json() as Array<Record<string, unknown>>;
       expect(data).toEqual([
-        { region: '亚洲', city: '东京' },
-        { region: '欧洲', city: '法兰克福' },
+        { iata: 'NRT', lat: 35.772, lon: 140.393, cca2: 'JP', region: '亚洲', city: '东京' },
+        { iata: 'FRA', lat: 50.026, lon: 8.543, cca2: 'DE', region: '欧洲', city: '法兰克福' },
       ]);
     });
 
+
+    it('应保留完整的测速点字段', async () => {
+      stubFetch(async () => new Response(
+        JSON.stringify([{ iata: 'WLG', lat: -41.327, lon: 174.806, cca2: 'NZ', region: 'Oceania', city: 'Wellington' }]),
+        { headers: { 'content-type': 'application/json' } }
+      ));
+
+      const res = await app.request('/api/speed/locations', { method: 'GET' });
+      const data = await res.json() as Array<Record<string, unknown>>;
+      expect(data[0]).toMatchObject({ iata: 'WLG', lat: -41.327, lon: 174.806, cca2: 'NZ', region: '大洋洲', city: 'Wellington' });
+    });
+    it('未命中中文化映射时保留上游城市原文', async () => {
+      stubFetch(async () => new Response(
+        JSON.stringify([{ iata: 'WLG', region: 'Oceania', city: 'Wellington' }]),
+        { headers: { 'content-type': 'application/json' } }
+      ));
+
+      const res = await app.request('/api/speed/locations', { method: 'GET' });
+      const data = await res.json() as Array<Record<string, unknown>>;
+      expect(data[0].city).toBe('Wellington');
+    });
+
+    it('应接受缺少响应头 content-type 的上游响应', async () => {
+      stubFetch(async () => new Response('[]'));
+
+      const res = await app.request('/api/speed/locations', { method: 'GET' });
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toContain('application/json');
+    });
     it('应设置正确的缓存控制头', async () => {
       stubFetch(async () => new Response('[]', { headers: { 'content-type': 'application/json' } }));
 

@@ -2,7 +2,7 @@
 
 ## 📋 测试概述
 
-本项目使用 [Vitest](https://vitest.dev/) 作为测试框架，为核心 API 接口编写了单元测试。
+本项目使用 [Vitest 5](https://vitest.dev/) 作为测试框架，为核心 API 接口编写了单元测试。测试和覆盖率命令会通过 `scripts/run-vitest.mjs` 使用工作区内的 `.test-temp`，避免 Windows 受限环境下的 rename `EPERM`。
 
 ### 测试覆盖范围
 
@@ -10,14 +10,24 @@
 |----------|----------|----------|
 | `ip.test.ts` | 9 | IP 信息查询接口 |
 | `ping.test.ts` | 4 | Ping 健康检查接口 |
-| `speed.test.ts` | 16 | 测速相关接口（上游 fetch 已 mock） |
-| `ai.test.ts` | 12 | AI 分析接口（上游 fetch 已 mock） |
-| `routes.test.ts` | 16 | 路由兼容性、Assets 回退与安全响应头 |
+| `speed.test.ts` | 19 | 测速相关接口（上游 fetch 已 mock，覆盖完整字段与未翻译回退） |
+| `ai.test.ts` | 14 | AI 分析接口（上游 fetch 已 mock，覆盖旧 POST 兼容和更多非法请求体） |
+| `routes.test.ts` | 19 | 路由兼容性、双域名、Assets 回退、Analytics CSP 与错误处理 |
 | `isp.test.ts` | 14 | ISP 识别与误判回归 |
 | `liquid-glass.test.ts` | 5 | 前端布局/色调纯函数 |
-| **总计** | **76** | - |
+| **总计** | **84** | - |
 
 > 所有测试都通过 `vi.stubGlobal('fetch', ...)` 隔离外网，断网环境也能稳定跑完。
+
+---
+
+## 🧱 工具链与 CI
+
+- Node.js 24
+- npm `10.9.2`（由 `packageManager` 固定）
+- Vitest `5.1.2`；覆盖率 provider 为 `@vitest/coverage-v8`
+- CI 在 PR 和 `main` push 时运行 `npm ci`、lint、typecheck、类型生成检查、测试、覆盖率与 Wrangler dry-run
+- 生产部署后运行 `npm run smoke:production`，分别检查 `ip.nemui.cn` 与 `ipv4.4848488.xyz`
 
 ---
 
@@ -89,6 +99,10 @@ src/
 
 ### 测速接口测试 (`speed.test.ts`)
 
+- ✅ 保留 `iata`、`lat`、`lon`、`cca2` 字段
+- ✅ 未命中城市映射时保留上游原文
+- ✅ 上游缺少 `content-type` 时仍返回 JSON 媒体类型
+
 **下载测速测试（上游 fetch 全部 mock）：**
 - ✅ 应拒绝非 GET 请求
 - ✅ 应处理 OPTIONS 预检请求
@@ -110,6 +124,10 @@ src/
 - ✅ 应调用 Cloudflare 测速点接口
 
 ### AI 分析接口测试 (`ai.test.ts`)
+
+- ✅ `/api/legacy?act=analyze` 的 POST 流式兼容
+- ✅ 布尔值、null、数组和超大请求体拒绝
+- ✅ Hono 5 下非法 JSON 与流中断回归
 
 **正常情况测试：**
 - ✅ 应转发流式文本并过滤 SSE 协议帧
@@ -148,14 +166,22 @@ src/
 **新路由与静态资源测试：**
 - ✅ 应正确处理 /api/ip
 - ✅ 应正确处理 /api/ping
-- ✅ 首页应交给 Workers Assets 且不包含动态 IP
+- ✅ 两个公开域名均可直接访问完整 API 且不重定向
+- ✅ 首页应交给 Workers Assets 且不包含动态 IP，并包含 Analytics CSP 来源
 - ✅ 非 API 静态路径应回退到 Workers Assets
+
+**错误处理测试：**
+- ✅ 非 Error 异常能提取消息
+- ✅ 独立应用的顶层错误返回统一 JSON 500
 
 **404 处理测试：**
 - ✅ 应返回 404 对于未知路由
 - ✅ 应返回 404 对于不存在的页面
 
 **安全响应头测试：**
+
+- ✅ CSP 包含 `https://static.cloudflareinsights.com`
+- ✅ CSP 的 `connect-src` 包含 `https://cloudflareinsights.com`
 - ✅ 应设置 X-Content-Type-Options
 - ✅ 应设置 X-Frame-Options
 - ✅ 不应设置过时的 X-XSS-Protection
@@ -170,13 +196,21 @@ src/
 
 ```typescript
 import { defineConfig } from 'vitest/config';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export default defineConfig({
+  cacheDir: join(tmpdir(), 'cancanneed-network-vite'),
   test: {
     include: ['**/*.test.ts'],
     exclude: ['node_modules', 'dist'],
     environment: 'node',
     globals: true,
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html'],
+      reportsDirectory: 'coverage',
+    },
   },
 });
 ```
@@ -263,6 +297,10 @@ npm test -- ip.test.ts
 npm test -- -t "应返回 IP 信息"
 ```
 
+### 测试临时目录与 Wrangler
+
+`npm test`、`npm run test:watch` 和 `npm run test:coverage` 都会把 `TEMP`、`TMP`、`TMPDIR` 指向工作区内的 `.test-temp`。Wrangler 类型生成与 dry-run 通过 `scripts/run-wrangler.mjs` 使用隔离的工作区目录，不依赖用户主目录的写权限。
+
 ### 需要访问外网的接口怎么测
 
 不要真的打外网。用 `vi.stubGlobal('fetch', ...)` 把上游换掉，断言我们自己的逻辑（参数校验、状态码映射、响应头、流式转发）：
@@ -309,4 +347,4 @@ it('上游失败时应映射为 502', async () => {
 
 ---
 
-**最后更新**: 2026-11-07
+**最后更新**: 2026-12-09

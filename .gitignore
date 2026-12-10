@@ -143,3 +143,21 @@ vite.config.ts.timestamp-*
 .claude/settings.local.json
 .idea/
 .DS_Store
+
+# Agent review / dry-run artifacts
+.wrangler-dry-run-check/
+.wrangler-review-*/
+.wrangler-typegen-logs/
+.wrangler-review-state/
+.wrangler-home/
+.wrangler-dry-run-home/
+.npm-upgrade-cache/
+.npm-cache-review*/
+.audit-cache*/
+.audit-report.json
+.site-dom.html
+.site-dom.err.log
+.chrome-review*/
+.typegen-temp/
+.test-temp/
+$null

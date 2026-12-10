@@ -7,7 +7,7 @@ import type { Context } from 'hono';
 import type { Env } from '../../types/env';
 import { errorResponse } from '../utils/response';
 
-/** AI API 超时时间（毫秒） - M2 修复 */
+/** AI API 超时时间（毫秒） */
 const AI_API_TIMEOUT = 30000;
 const AI_REQUEST_MAX_BYTES = 16_384;
 
@@ -24,10 +24,10 @@ export async function analyze(c: Context<{ Bindings: Env }>) {
       return errorResponse(c, '请求数据过大', 413, 'PAYLOAD_TOO_LARGE');
     }
 
-    // H2 修复：添加输入验证
+    // 校验 JSON 请求体
     let userInfo: Record<string, unknown>;
     try {
-      userInfo = await c.req.json();
+      userInfo = await c.req.json<Record<string, unknown>>();
       if (!userInfo || typeof userInfo !== 'object' || Array.isArray(userInfo)) {
         return errorResponse(c, '无效的请求数据格式', 400, 'INVALID_PAYLOAD');
       }
@@ -61,7 +61,7 @@ export async function analyze(c: Context<{ Bindings: Env }>) {
       temperature: 1.0,
     };
 
-    // M2 修复：添加超时控制
+    // 限制上游请求时长
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), AI_API_TIMEOUT);
 
@@ -81,7 +81,7 @@ export async function analyze(c: Context<{ Bindings: Env }>) {
     }
 
     if (!zhipuResponse.ok) {
-      // M7 修复：隐藏敏感错误信息，详细错误记录到日志
+      // 详细错误仅写入日志，响应中不暴露上游信息
       const errorText = await zhipuResponse.text();
       console.error(`[AI] Zhipu API error: ${zhipuResponse.status} ${errorText}`);
       return errorResponse(c, 'AI 服务暂时不可用，请稍后重试', 502, 'AI_UPSTREAM_ERROR');
@@ -154,9 +154,9 @@ export async function analyze(c: Context<{ Bindings: Env }>) {
         'X-Content-Type-Options': 'nosniff',
       },
     });
-  } catch (error: any) {
-    // M7 修复：隐藏敏感错误信息
-    console.error(`[AI] Error: ${error.message}`);
+  } catch (error: unknown) {
+    // 对外隐藏内部错误细节
+    console.error(`[AI] Error: ${error instanceof Error ? error.message : String(error)}`);
     return errorResponse(c, 'AI 分析服务出现异常', 500, 'AI_INTERNAL_ERROR');
   }
 }

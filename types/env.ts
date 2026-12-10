@@ -1,19 +1,16 @@
 /**
- * Cloudflare Workers 环境变量类型定义
+ * Cloudflare Workers 环境变量类型定义。
+ *
+ * 绑定字段来自 wrangler 生成的 CloudflareBindings；
+ * ASSETS 保留为可选，便于不依赖真实边缘绑定的单元测试。
  */
-export interface Env {
+export type Env = Omit<CloudflareBindings, 'ASSETS'> & {
   /** 智谱 AI API Key */
   ZHIPU_API_KEY?: string;
 
-  /** Cloudflare Workers 静态资源绑定 */
+  /** Cloudflare Workers 静态资源绑定（由 wrangler.toml 的 [assets] 自动提供） */
   ASSETS?: Fetcher;
-
-  // 如果需要 KV 存储，取消注释以下代码
-  // CACHE: KVNamespace;
-
-  // 如果需要 D1 数据库，取消注释以下代码
-  // DB: D1Database;
-}
+};
 
 /**
  * Cloudflare 请求对象中的 cf 属性类型

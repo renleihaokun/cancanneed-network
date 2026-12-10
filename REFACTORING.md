@@ -2,7 +2,9 @@
 
 ## 当前结构
 
-项目采用 Hono + TypeScript 的 Cloudflare Worker 提供 API，界面由 Cloudflare Workers Assets 提供。静态页面不会嵌入访问者 IP，因此可以安全地由边缘网络缓存。
+项目采用 Hono 5 + TypeScript 7 的 Cloudflare Worker 提供 API，界面由 Cloudflare Workers Assets 提供。静态页面不会嵌入访问者 IP，因此可以安全地由边缘网络缓存。
+
+`run_worker_first = true` 是刻意保留的配置：所有请求先经过 Worker，从而让 CSP、安全响应头和 API 路由使用同一套中间件。关闭该选项后，直接命中的静态资源会绕过 Worker；如果未来为了静态资源性能改为 `false`，必须用 Workers `_headers` 或等效机制重新保证 CSP 与安全头，并重新验证两套域名。
 
 ```text
 cancanneed-network/
@@ -10,6 +12,9 @@ cancanneed-network/
 │   ├── index.html          # Bento 仪表盘语义结构
 │   ├── styles.css          # 设计 token、主题与响应式布局
 │   ├── app.js              # IP、Ping、测速和 AI 前端逻辑
+│   ├── liquid-app.js       # Liquid Glass 交互入口
+│   ├── liquid-glass.js     # Liquid Glass 渲染与纯函数
+│   ├── liquid-glass.css    # Liquid Glass 表面样式
 │   └── favicon.svg
 ├── src/
 │   ├── index.ts            # Worker 入口
@@ -18,8 +23,9 @@ cancanneed-network/
 │   ├── handlers/           # IP、Ping、测速和 AI 处理器
 │   ├── services/           # ISP 与 Cloudflare 节点识别
 │   ├── utils/              # 响应及测速点本地化
-│   └── __tests__/          # Vitest 测试
-├── types/env.ts            # Worker bindings 与数据类型
+│   └── __tests__/          # Vitest 5 测试
+├── types/env.ts            # 在生成的 CloudflareBindings 上合并项目类型
+├── worker-configuration.d.ts # wrangler types 生成的绑定与运行时类型
 └── wrangler.toml           # Worker 和 Assets 配置
 ```
 
@@ -29,6 +35,7 @@ cancanneed-network/
 2. 根路径上的 `?act=` 请求重定向到 `/api/legacy`，保持旧接口兼容。
 3. 其余请求通过 `env.ASSETS.fetch()` 交给 Workers Assets。
 4. 页面加载后调用 `/api/ip` 获取当前访问者数据；动态接口均使用 `no-store`。
+5. `run_worker_first = true` 让 Worker、API 和 Assets 响应都经过同一套安全头中间件。
 
 ## 前端约束
 
@@ -45,7 +52,10 @@ npm ci
 npm run dev
 npm run typecheck
 npm test
-npm exec wrangler deploy -- --dry-run
+npm run lint
+npm run types:check
+npm run test:coverage
+npm run deploy:dry-run
 ```
 
 部署前需要在 Cloudflare 中配置 `ZHIPU_API_KEY`。`ASSETS` binding 由 `wrangler.toml` 的 `[assets]` 自动提供。

@@ -11,16 +11,21 @@ import pageRoutes from './routes/pages';
 
 const app = new Hono<{ Bindings: Env }>();
 
+/** 统一提取 Error 或非 Error 异常的可读信息。 */
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
-  "script-src 'self'",
+  "script-src 'self' https://static.cloudflareinsights.com",
   "style-src 'self'",
   "img-src 'self' data: https://elaina.haokun.me",
-  "connect-src 'self' https://ipv4.icanhazip.com https://ipv6.icanhazip.com https://ipapi.co https://haokun.me https://www.bilibili.com https://www.microsoft.com https://www.visa.cn https://www.google.com https://store.steampowered.com https://www.cloudflare.com",
+  "connect-src 'self' https://ipv4.icanhazip.com https://ipv6.icanhazip.com https://ipapi.co https://haokun.me https://www.bilibili.com https://www.microsoft.com https://www.visa.cn https://www.google.com https://store.steampowered.com https://www.cloudflare.com https://cloudflareinsights.com",
 ].join('; ');
 
 // 所有 Worker 响应统一增加安全头。
@@ -36,7 +41,7 @@ app.use('/*', async (c, next) => {
   c.res.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 });
 
-// CORS 中间件 - H4 修复：配置更严格的 CORS 策略
+// 公开 API 的跨域策略
 app.use('/api/*', cors({
   origin: '*', // 保持通配符，因为是公开 API
   allowMethods: ['GET', 'POST', 'OPTIONS'],
@@ -45,7 +50,7 @@ app.use('/api/*', cors({
   exposeHeaders: ['Content-Length'],
 }));
 
-// 请求日志中间件 - M1 优化：减少日志输出，只记录关键信息
+// 仅记录慢请求，避免 ping 轮询产生日志噪音
 app.use('/*', async (c, next) => {
   const start = Date.now();
   await next();
@@ -75,9 +80,9 @@ app.notFound(async (c) => {
   return c.json({ error: { code: 'NOT_FOUND', message: 'Not Found' } }, 404);
 });
 
-// 错误处理 - M7 修复：隐藏敏感错误信息
-app.onError((err, c) => {
-  console.error(`[Error] ${err.message}`);
+// 对外隐藏内部错误细节
+app.onError((err: unknown, c) => {
+  console.error(`[Error] ${errorMessage(err)}`);
   return c.json({ error: { code: 'INTERNAL_ERROR', message: '服务器内部错误，请稍后重试' } }, 500);
 });
 

@@ -1,0 +1,12 @@
+*.md
+.wrangler-dry-run-check/
+.wrangler-review-*/
+.wrangler-typegen-logs/
+.typegen-temp/
+.test-temp/
+.npm-*
+.audit-*
+.site-dom.*
+.chrome-review*
+.eslintcache
+coverage/

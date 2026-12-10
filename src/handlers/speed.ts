@@ -132,8 +132,8 @@ export async function locations(c: Context) {
         'Cache-Control': 'public, max-age=3600',
       },
     });
-  } catch (e: any) {
-    console.error(`[Speed] Locations error: ${e.message}`);
+  } catch (e: unknown) {
+    console.error(`[Speed] Locations error: ${e instanceof Error ? e.message : String(e)}`);
     return errorResponse(c, '测速节点服务暂时不可用', 500, 'LOCATIONS_INTERNAL_ERROR');
   }
 }

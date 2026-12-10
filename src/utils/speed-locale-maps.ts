@@ -390,15 +390,15 @@ export const SPEED_CITY_ZH: Record<string, string> = {
  * @returns 翻译后的测速点列表
  */
 export function localizeSpeedLocations(
-  locations: Array<{ region?: string; city?: string }>
-): Array<{ region?: string; city?: string }> {
+  locations: Array<Record<string, unknown>>
+): Array<Record<string, unknown>> {
   if (!Array.isArray(locations)) return locations;
 
   for (const loc of locations) {
-    if (loc.region) {
+    if (typeof loc.region === 'string') {
       loc.region = SPEED_REGION_ZH[loc.region] || loc.region;
     }
-    if (loc.city) {
+    if (typeof loc.city === 'string') {
       loc.city = SPEED_CITY_ZH[loc.city] || loc.city;
     }
   }

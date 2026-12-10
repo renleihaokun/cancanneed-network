@@ -3,21 +3,37 @@
   "version": "1.0.0",
   "private": true,
   "description": "基于 Cloudflare Workers 的网络信息查询网站",
+  "packageManager": "npm@10.9.2",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "node scripts/run-wrangler.mjs dev",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "types:generate": "node scripts/run-wrangler.mjs types worker-configuration.d.ts --env-interface CloudflareBindings",
+    "types:check": "node scripts/run-wrangler.mjs types worker-configuration.d.ts --env-interface CloudflareBindings --check",
+    "lint": "eslint public/*.js eslint.config.js",
+    "test": "node scripts/run-vitest.mjs run",
+    "test:watch": "node scripts/run-vitest.mjs",
+    "test:coverage": "node scripts/run-vitest.mjs run --coverage",
+    "deploy:check": "node scripts/deploy-check.mjs",
+    "smoke:production": "node scripts/smoke-production.mjs",
+    "deploy:dry-run": "node scripts/run-wrangler.mjs deploy --dry-run --outdir .wrangler-dry-run-check/dist"
   },
   "dependencies": {
-    "hono": "^4.0.0"
+    "hono": "5.0.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.0.0",
-    "typescript": "^5.3.0",
-    "vitest": "^4.1.8",
-    "wrangler": "^4.99.0"
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.172.1"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24"
   }
 }

@@ -1,14 +1,18 @@
 import { defineConfig } from 'vitest/config';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export default defineConfig({
+  cacheDir: join(tmpdir(), 'cancanneed-network-vite'),
   test: {
-    // 测试文件匹配模式
     include: ['**/*.test.ts'],
-    // 排除目录
     exclude: ['node_modules', 'dist'],
-    // 测试环境
     environment: 'node',
-    // 全局变量
     globals: true,
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html'],
+      reportsDirectory: 'coverage',
+    },
   },
 });

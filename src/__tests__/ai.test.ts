@@ -94,6 +94,14 @@ describe('AI API', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it('应拒绝布尔值和 null 请求体', async () => {
+      const fetchMock = stubFetch(async () => sseResponse(['data: [DONE]\n\n']));
+      const boolRes = await app.request('/api/analyze', postJson('true'), ENV);
+      const nullRes = await app.request('/api/analyze', postJson('null'), ENV);
+      expect(boolRes.status).toBe(400);
+      expect(nullRes.status).toBe(400);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
     it('未配置 ZHIPU_API_KEY 时应返回 500', async () => {
       const fetchMock = stubFetch(async () => sseResponse(['data: [DONE]\n\n']));
 
@@ -144,6 +152,17 @@ describe('AI API', () => {
 
       expect(res.status).toBe(200);
       expect(await res.text()).toBe('正常');
+    });
+
+    it('旧 POST /api/legacy?act=analyze 应保持流式响应', async () => {
+      stubFetch(async () => sseResponse([
+        'data: {"choices":[{"delta":{"content":"旧接口"}}]}' + String.fromCharCode(10,10),
+        'data: [DONE]' + String.fromCharCode(10,10),
+      ]));
+
+      const res = await app.request('/api/legacy?act=analyze', postJson(JSON.stringify({ isp: '测试' })), ENV);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe('旧接口');
     });
 
     it('上游请求中断时应返回 500', async () => {
