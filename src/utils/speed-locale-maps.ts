@@ -212,6 +212,7 @@ const SPEED_CITY_ZH_2: Record<string, string> = {
   Melbourne: '墨尔本',
   Memphis: '孟菲斯',
   'Mexico City': '墨西哥城',
+  Monterrey: '蒙特雷',
   Miami: '迈阿密',
   Milan: '米兰',
   Minneapolis: '明尼阿波利斯',

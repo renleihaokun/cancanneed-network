@@ -5,7 +5,7 @@
 
 import { Hono, type Context } from 'hono';
 import type { Env } from '../../types/env';
-import { analyze } from '../handlers/ai';
+import { analyzeWithBodyLimit } from '../handlers/ai';
 
 const pages = new Hono<{ Bindings: Env }>();
 
@@ -29,7 +29,7 @@ pages.get('/', async (c) => {
 
 pages.post('/', async (c) => {
   if (c.req.query('act') === 'analyze') {
-    return analyze(c);
+    return analyzeWithBodyLimit(c);
   }
 
   return c.json({ error: { code: 'UNKNOWN_ACTION', message: 'Unknown action' } }, 400);

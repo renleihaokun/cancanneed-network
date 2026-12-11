@@ -158,6 +158,7 @@ describe('Speed API', () => {
         JSON.stringify([
           { iata: 'NRT', lat: 35.772, lon: 140.393, cca2: 'JP', region: 'Asia Pacific', city: 'Tokyo' },
           { iata: 'FRA', lat: 50.026, lon: 8.543, cca2: 'DE', region: 'Europe', city: 'Frankfurt' },
+          { iata: 'MTY', lat: 25.7785, lon: -100.107002, cca2: 'MX', region: 'North America', city: 'Monterrey' },
         ]),
         { headers: { 'content-type': 'application/json' } }
       ));
@@ -170,6 +171,7 @@ describe('Speed API', () => {
       expect(data).toEqual([
         { iata: 'NRT', lat: 35.772, lon: 140.393, cca2: 'JP', region: '亚洲', city: '东京' },
         { iata: 'FRA', lat: 50.026, lon: 8.543, cca2: 'DE', region: '欧洲', city: '法兰克福' },
+        { iata: 'MTY', lat: 25.7785, lon: -100.107002, cca2: 'MX', region: '北美洲', city: '蒙特雷' },
       ]);
     });
 

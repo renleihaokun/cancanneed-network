@@ -13,6 +13,7 @@ const steps = [
   ['run', 'types:check'],
   ['test'],
   ['run', 'test:coverage'],
+  ['run', 'audit:prod'],
   ['run', 'deploy:dry-run'],
 ];
 

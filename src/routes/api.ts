@@ -26,7 +26,7 @@ api.get('/speed/download', speedHandler.download);
 api.get('/speed/locations', speedHandler.locations);
 
 // AI 分析
-api.post('/analyze', aiHandler.analyze);
+api.post('/analyze', aiHandler.analyzeWithBodyLimit);
 
 // 兼容旧路由（/?act=xxx）
 api.get('/legacy', async (c) => {
@@ -53,7 +53,7 @@ api.post('/legacy', async (c) => {
   console.log(`[Legacy Route] POST action: ${action}`);
 
   if (action === 'analyze') {
-    return aiHandler.analyze(c);
+    return aiHandler.analyzeWithBodyLimit(c);
   }
 
   return errorResponse(c, 'Unknown action', 400, 'UNKNOWN_ACTION');

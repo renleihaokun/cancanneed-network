@@ -10,7 +10,7 @@ This project is a network diagnostics page. It does not use accounts, cookies, o
 - When an IPv4 address is available, the browser requests `https://ipapi.co/<ipv4>/json/` to display an external API location.
 - Ping checks send HEAD requests to the listed public targets and the local `/api/ping` endpoint.
 - The download test requests `/api/speed/download`, which proxies the Cloudflare speed test endpoint.
-- AI analysis sends the submitted network fields to the configured Zhipu/GLM endpoint through the Worker.
+- AI analysis sends the submitted network fields to the configured Zhipu/GLM `GLM-4-Flash-250414` free-model endpoint through the Worker.
 
 ## What is not stored
 
@@ -21,7 +21,7 @@ This project is a network diagnostics page. It does not use accounts, cookies, o
 
 ## Third-party services
 
-The page relies on Cloudflare, Zhipu/GLM, icanhazip, ipapi.co, and `elaina.haokun.me`. Their own privacy policies and retention rules apply. If you deploy this project for a different audience, review those providers and update this document before launch.
+The page relies on Cloudflare, Zhipu/GLM `GLM-4-Flash-250414`, icanhazip, ipapi.co, and `elaina.haokun.me`. Their own privacy policies and retention rules apply. If you deploy this project for a different audience, review those providers and update this document before launch.
 
 ## Operator checklist
 

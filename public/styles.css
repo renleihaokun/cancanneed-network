@@ -88,14 +88,6 @@ button { color: inherit; }
   transition: opacity 300ms ease;
 }
 
-.glass-filters {
-  position: fixed;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
 .liquid-glass {
   --sample-rgb: 210, 220, 228;
   --glass-fill: rgba(15, 21, 27, 0.13);
@@ -170,7 +162,6 @@ button { color: inherit; }
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   transform: translate(var(--shift-x), var(--shift-y));
-  filter: url("#liquid-edge");
   opacity: var(--rim-opacity);
   transition: transform 200ms cubic-bezier(.2, .75, .25, 1), opacity 200ms ease;
 }
@@ -184,8 +175,6 @@ button { color: inherit; }
   --glass-scale: 0.988;
   --glare-opacity: 0.86;
 }
-
-.liquid-glass[data-pressed="true"]::after { filter: url("#liquid-ripple"); }
 
 .liquid-glass[data-glass-tone="light"] {
   --glass-fill: rgba(255, 255, 255, 0.14);

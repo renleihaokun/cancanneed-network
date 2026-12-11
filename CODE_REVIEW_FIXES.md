@@ -363,10 +363,18 @@ if (!/^\d+$/.test(trimmedBytes) || !Number.isSafeInteger(bytes) || bytes <= 0) {
 }
 ```
 
-### 本轮刻意不做
+### 本轮刻意不做与后续处理
 
 - **AI 接口限流**：`/api/analyze` 目前接的是免费模型，额度风险可接受，暂不引入 KV 依赖。若将来换成付费模型，务必补限流或在 Cloudflare WAF 上加 rate limiting 规则。
-- **AI 请求体的流式限长**：当前用 `content-length` + 解析后二次校验，对 `Content-Length` 缺失的分块请求仍会先整包读入。Workers 请求体上限 100 MB，风险有限，留待后续。
+- **AI 请求体的流式限长**：当前用 `content-length` + 解析后二次校验，对 `Content-Length` 缺失的分块请求仍会先整包读入。Workers 请求体上限 100 MB，风险有限。该问题已于 2026-12-11 用 Hono `bodyLimit` 覆盖三个 AI POST 入口。
+
+### 2026-12-11 后续修复
+
+- AI 的 `/api/analyze`、`/api/legacy?act=analyze` 和 `/?act=analyze` 统一执行 16 KiB `bodyLimit`
+- 文档明确当前模型为智谱免费模型 `GLM-4-Flash-250414`，没有付费模型兜底
+- 删除 Liquid Glass 中未定义的 SVG filter 引用
+- 增加生产依赖审计与巡检断档规则
+- 当前测试为 7 个文件、90 项
 
 ### 第二轮验证
 

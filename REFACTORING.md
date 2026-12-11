@@ -36,6 +36,7 @@ cancanneed-network/
 3. 其余请求通过 `env.ASSETS.fetch()` 交给 Workers Assets。
 4. 页面加载后调用 `/api/ip` 获取当前访问者数据；动态接口均使用 `no-store`。
 5. `run_worker_first = true` 让 Worker、API 和 Assets 响应都经过同一套安全头中间件。
+6. AI 的 `/api/analyze`、`/api/legacy?act=analyze` 和 `/?act=analyze` 在解析 JSON 前统一执行 16 KiB `bodyLimit`。
 
 ## 前端约束
 
@@ -58,7 +59,7 @@ npm run test:coverage
 npm run deploy:dry-run
 ```
 
-部署前需要在 Cloudflare 中配置 `ZHIPU_API_KEY`。`ASSETS` binding 由 `wrangler.toml` 的 `[assets]` 自动提供。
+部署前需要在 Cloudflare 中配置 `ZHIPU_API_KEY`。AI 当前调用智谱免费模型 `GLM-4-Flash-250414`，没有付费模型兜底；`ASSETS` binding 由 `wrangler.toml` 的 `[assets]` 自动提供。
 
 ## 添加功能
 

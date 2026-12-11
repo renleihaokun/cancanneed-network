@@ -21,6 +21,10 @@ const htmlHeaders = {
   accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
 };
 
+function delay(ms) {
+  return new Promise((resolveDelay) => setTimeout(resolveDelay, ms));
+}
+
 function header(response, name) {
   return response.headers.get(name) || '';
 }
@@ -29,27 +33,39 @@ async function cancel(response) {
   await response.body?.cancel();
 }
 
+async function fetchHomeWithCsp(rootUrl) {
+  let lastCsp = '';
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const home = await fetch(rootUrl, {
+      headers: { ...htmlHeaders, 'cache-control': 'no-cache' },
+      cache: 'no-store',
+    });
+    assert(home.status === 200, 'home status ' + home.status);
+    assert(header(home, 'content-type').includes('text/html'), 'home content-type');
+    const html = (await home.text()).toLowerCase();
+    assert(html.includes('static.cloudflareinsights.com'), 'analytics script missing in HTML');
+
+    const liveCsp = header(home, 'content-security-policy');
+    const liveScriptSrc = liveCsp.split(';').map((part) => part.trim()).find((part) => part.startsWith('script-src')) || '';
+    const liveConnectSrc = liveCsp.split(';').map((part) => part.trim()).find((part) => part.startsWith('connect-src')) || '';
+    if (liveScriptSrc.includes('static.cloudflareinsights.com') && liveConnectSrc.includes('cloudflareinsights.com')) {
+      console.log('live CSP: Analytics allowed');
+      return home;
+    }
+
+    lastCsp = liveCsp;
+    if (!liveCsp) throw new Error('home is missing Content-Security-Policy');
+    if (attempt < 3) await delay(1500);
+  }
+
+  throw new Error('live CSP does not allow Analytics: ' + lastCsp);
+}
+
 async function checkBase(base) {
   const rootUrl = new URL('/', base);
   console.log('== ' + rootUrl.href + ' ==');
 
-  const home = await fetch(rootUrl, { headers: htmlHeaders });
-  assert(home.status === 200, 'home status ' + home.status);
-  assert(header(home, 'content-type').includes('text/html'), 'home content-type');
-  const html = (await home.text()).toLowerCase();
-  assert(html.includes('static.cloudflareinsights.com'), 'analytics script missing in HTML');
-
-  const liveCsp = header(home, 'content-security-policy');
-  const liveScriptSrc = liveCsp.split(';').map((part) => part.trim()).find((part) => part.startsWith('script-src')) || '';
-  const liveConnectSrc = liveCsp.split(';').map((part) => part.trim()).find((part) => part.startsWith('connect-src')) || '';
-  if (liveScriptSrc.includes('static.cloudflareinsights.com') && liveConnectSrc.includes('cloudflareinsights.com')) {
-    console.log('live CSP: Analytics allowed');
-  } else if (liveCsp) {
-    console.warn('live CSP: Analytics not yet present (stale edge cache or deployment not promoted)');
-  } else {
-    throw new Error('home is missing Content-Security-Policy');
-  }
-
+  const home = await fetchHomeWithCsp(rootUrl);
   assert(header(home, 'x-content-type-options') === 'nosniff', 'missing nosniff');
   assert(header(home, 'x-frame-options') === 'DENY', 'missing frame denial');
 
@@ -91,7 +107,7 @@ async function checkBase(base) {
       body: JSON.stringify({ connection_ip: '203.0.113.1', isp: '测试' }),
     });
     if (analyze.status === 200) break;
-    if (attempt < 3) await new Promise((resolveDelay) => setTimeout(resolveDelay, 1500));
+    if (attempt < 3) await delay(1500);
   }
   if (analyze.status !== 200) {
     const errorBody = await analyze.text();

@@ -7,6 +7,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import app from '../app';
+import { AI_MODEL, AI_REQUEST_MAX_BYTES } from '../handlers/ai';
 import type { Env } from '../../types/env';
 
 const ENV: Env = { ZHIPU_API_KEY: 'test-key' };
@@ -82,13 +83,17 @@ describe('AI API', () => {
       expect(data.error.code).toBe('INVALID_PAYLOAD');
     });
 
-    it('应拒绝超大请求体', async () => {
+    it('应拒绝超过上限一个字节的请求体', async () => {
       const fetchMock = stubFetch(async () => sseResponse(['data: [DONE]\n\n']));
-      const huge = JSON.stringify({ padding: 'x'.repeat(20_000) });
+      const base = JSON.stringify({ padding: '' });
+      const padding = 'x'.repeat(AI_REQUEST_MAX_BYTES + 1 - new TextEncoder().encode(base).byteLength);
+      const huge = JSON.stringify({ padding });
+      expect(new TextEncoder().encode(huge).byteLength).toBe(AI_REQUEST_MAX_BYTES + 1);
 
-      const res = await app.request('/api/analyze', postJson(huge), ENV);
+      const res = await app.request('/api/analyze', postJson(huge, { Origin: 'https://example.com' }), ENV);
 
       expect(res.status).toBe(413);
+      expect(res.headers.get('access-control-allow-origin')).toBe('*');
       const data = await res.json() as { error: { code: string } };
       expect(data.error.code).toBe('PAYLOAD_TOO_LARGE');
       expect(fetchMock).not.toHaveBeenCalled();
@@ -116,6 +121,19 @@ describe('AI API', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it('请求体恰好达到上限时应继续处理', async () => {
+      const fetchMock = stubFetch(async () => sseResponse(['data: [DONE]\n\n']));
+      const base = JSON.stringify({ padding: '' });
+      const padding = 'x'.repeat(AI_REQUEST_MAX_BYTES - new TextEncoder().encode(base).byteLength);
+      const body = JSON.stringify({ padding });
+      expect(new TextEncoder().encode(body).byteLength).toBe(AI_REQUEST_MAX_BYTES);
+
+      const res = await app.request('/api/analyze', postJson(body), ENV);
+
+      expect(res.status).toBe(200);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
     it('未配置 ZHIPU_API_KEY 时应返回 500', async () => {
       const fetchMock = stubFetch(async () => sseResponse(['data: [DONE]\n\n']));
 
@@ -139,7 +157,7 @@ describe('AI API', () => {
     });
 
     it('应转发流式文本并过滤 SSE 协议帧', async () => {
-      stubFetch(async () => sseResponse([
+      const fetchMock = stubFetch(async () => sseResponse([
         'data: {"choices":[{"delta":{"content":"你好"}}]}\n\n',
         'data: {"choices":[{"delta":{"content":"，网络"}}]}\n\n',
         'data: [DONE]\n\n',
@@ -154,6 +172,8 @@ describe('AI API', () => {
       expect(text).toBe('你好，网络');
       expect(text).not.toContain('data:');
       expect(text).not.toContain('[DONE]');
+      const [, init] = fetchMock.mock.calls[0] as [RequestInfo | URL, RequestInit | undefined];
+      expect(JSON.parse(String(init?.body)).model).toBe(AI_MODEL);
     });
 
     it('应忽略无法解析的 SSE 数据块', async () => {
@@ -177,6 +197,43 @@ describe('AI API', () => {
       const res = await app.request('/api/legacy?act=analyze', postJson(JSON.stringify({ isp: '测试' })), ENV);
       expect(res.status).toBe(200);
       expect(await res.text()).toBe('旧接口');
+    });
+
+    it('旧 POST /api/legacy?act=analyze 应拒绝超大请求体', async () => {
+      const fetchMock = stubFetch(async () => sseResponse(['data: [DONE]\n\n']));
+      const huge = JSON.stringify({ padding: 'x'.repeat(20_000) });
+
+      const res = await app.request('/api/legacy?act=analyze', postJson(huge, { Origin: 'https://example.com' }), ENV);
+
+      expect(res.status).toBe(413);
+      expect(res.headers.get('access-control-allow-origin')).toBe('*');
+      const data = await res.json() as { error: { code: string } };
+      expect(data.error.code).toBe('PAYLOAD_TOO_LARGE');
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('旧 POST /?act=analyze 应保持流式响应', async () => {
+      stubFetch(async () => sseResponse([
+        'data: {"choices":[{"delta":{"content":"根路径旧接口"}}]}' + String.fromCharCode(10,10),
+        'data: [DONE]' + String.fromCharCode(10,10),
+      ]));
+
+      const res = await app.request('/?act=analyze', postJson(JSON.stringify({ isp: '测试' })), ENV);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe('根路径旧接口');
+    });
+
+    it('旧 POST /?act=analyze 应拒绝超大请求体', async () => {
+      const fetchMock = stubFetch(async () => sseResponse(['data: [DONE]\n\n']));
+      const huge = JSON.stringify({ padding: 'x'.repeat(20_000) });
+
+      const res = await app.request('/?act=analyze', postJson(huge), ENV);
+
+      expect(res.status).toBe(413);
+      expect(res.headers.get('access-control-allow-origin')).toBeNull();
+      const data = await res.json() as { error: { code: string } };
+      expect(data.error.code).toBe('PAYLOAD_TOO_LARGE');
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it('上游请求中断时应返回 500', async () => {

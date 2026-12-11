@@ -11,11 +11,11 @@
 | `ip.test.ts` | 9 | IP 信息查询接口 |
 | `ping.test.ts` | 4 | Ping 健康检查接口 |
 | `speed.test.ts` | 19 | 测速相关接口（上游 fetch 已 mock，覆盖完整字段与未翻译回退） |
-| `ai.test.ts` | 15 | AI 分析接口（上游 fetch 已 mock，覆盖旧 POST 兼容和更多非法请求体） |
+| `ai.test.ts` | 19 | AI 分析接口（上游 fetch 已 mock，覆盖新/旧 POST 入口、限长边界和更多非法请求体） |
 | `routes.test.ts` | 19 | 路由兼容性、双域名、Assets 回退、Analytics CSP 与错误处理 |
 | `isp.test.ts` | 14 | ISP 识别与误判回归 |
-| `liquid-glass.test.ts` | 5 | 前端布局/色调纯函数 |
-| **总计** | **85** | - |
+| `liquid-glass.test.ts` | 6 | 前端布局/色调纯函数与静态资源引用 |
+| **总计** | **90** | - |
 
 > 所有测试都通过 `vi.stubGlobal('fetch', ...)` 隔离外网，断网环境也能稳定跑完。
 
@@ -26,8 +26,14 @@
 - Node.js 24
 - npm `10.9.2`（由 `packageManager` 固定）
 - Vitest `5.1.2`；覆盖率 provider 为 `@vitest/coverage-v8`
-- CI 在 PR 和 `main` push 时运行 `npm ci`、lint、typecheck、类型生成检查、测试、覆盖率与 Wrangler dry-run
+- CI 在 PR 和 `main` push 时运行 `npm ci`、生产依赖审计、lint、typecheck、类型生成检查、测试、覆盖率与 Wrangler dry-run
 - 生产部署后运行 `npm run smoke:production`，分别检查 `ip.nemui.cn` 与 `ipv4.4848488.xyz`
+
+### 生产巡检记录要求
+
+- 记录开始时间、最后成功轮次、轮询间隔、失败次数和覆盖范围。
+- 如果最后成功轮次距离截止时间超过两个轮询间隔，任务只能标记为 `paused` 或 `failed`，不能标记为 `complete`。
+- 截止时间之后的补检只能记录为 `post-deadline verification`，不能替代截止前的监控覆盖。
 
 ---
 
@@ -49,6 +55,12 @@ npm run test:watch
 
 ```bash
 npm run test:coverage
+```
+
+### 审计生产依赖
+
+```bash
+npm run audit:prod
 ```
 
 ---
@@ -125,9 +137,12 @@ src/
 
 ### AI 分析接口测试 (`ai.test.ts`)
 
-- ✅ `/api/legacy?act=analyze` 的 POST 流式兼容
+- ✅ `/api/analyze`、`/api/legacy?act=analyze` 和 `/?act=analyze` 的新旧 POST 入口兼容
+- ✅ 16 KiB 边界值可通过，超过上限返回 413
+- ✅ 无 `Content-Length` 的分块超大请求也被拒绝
 - ✅ 布尔值、null、数组和超大请求体拒绝
 - ✅ Hono 5 下非法 JSON 与流中断回归
+- ✅ 请求使用 `GLM-4-Flash-250414` 免费模型
 
 **正常情况测试：**
 - ✅ 应转发流式文本并过滤 SSE 协议帧
@@ -145,6 +160,11 @@ src/
 - ✅ 应把上游错误映射为 502 且不泄露细节
 - ✅ 上游请求中断时应返回 500
 - ✅ 上游返回空 body 时应返回 502
+
+### Liquid Glass 静态资源测试 (`liquid-glass.test.ts`)
+
+- ✅ CSS 中不存在指向缺失 SVG filter 定义的悬空引用
+- ✅ 布局 UV、坐标归一化、移动面板可见性、色调分类与背景复杂度回归
 
 ### ISP 识别测试 (`isp.test.ts`)
 

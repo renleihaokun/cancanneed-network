@@ -207,6 +207,11 @@ curl -X POST "https://ip.nemui.cn/api/analyze" \
 
 **响应**: 返回 `text/plain` 流式文本，包含 AI 分析结果。
 
+**模型与费用**:
+- 当前模型：`GLM-4-Flash-250414`。
+- 当前配置使用智谱免费模型，没有付费模型兜底，也不需要为 AI 功能充值。
+- 免费额度和模型策略由上游控制；如果智谱调整政策，项目需要同步更新代码与文档。
+
 **前置条件**: 需要在 Cloudflare Workers 环境变量中配置 `ZHIPU_API_KEY`。
 
 ---
@@ -228,7 +233,7 @@ curl -X POST "https://ip.nemui.cn/api/analyze" \
 ## 🔒 运行与安全说明
 
 - `/api/speed/download` 是公开代理端点，最大单次下载 200 MB；请勿用于持续压测或批量滥用。
-- `/api/analyze` 使用 GLM 免费模型，不设应用层限流；如果未来切换为付费模型，应先在 Cloudflare WAF/Rate Limiting 或 Worker 层增加配额保护。
+- `/api/analyze` 使用 `GLM-4-Flash-250414` 免费模型，不设应用层限流；如果未来切换为付费模型，应先在 Cloudflare WAF/Rate Limiting 或 Worker 层增加配额保护。
 - 页面会访问 icanhazip、ipapi.co 和 Cloudflare；详细数据流见 [`docs/PRIVACY.md`](docs/PRIVACY.md)。
 - 线上部署后运行 `npm run smoke:production` 检查主站与备用站。
 
@@ -269,6 +274,7 @@ npm run typecheck
 npm run types:check
 npm test
 npm run test:coverage
+npm run audit:prod
 
 # 部署前检查
 npm run deploy:check
@@ -280,6 +286,12 @@ npm run deploy
 ---
 
 ## 📝 更新日志
+
+### 2026-12-11
+- AI POST 入口统一增加 16 KiB 请求体上限，兼容新旧路由
+- 补充免费 GLM 模型说明与无付费兜底策略
+- 清理 Liquid Glass 未定义的 SVG 滤镜引用
+- 补充 Monterrey 中文翻译与 CI 生产依赖审计
 
 ### 2026-12-09
 - 升级 Hono 5、Vitest 5、Wrangler 4、TypeScript 7 与 Workers 类型

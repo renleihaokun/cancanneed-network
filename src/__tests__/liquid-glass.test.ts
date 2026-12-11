@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Browser-native module; these exports are DOM-free and intentionally tested in Node.
@@ -25,6 +27,20 @@ describe('Liquid Glass layout helpers', () => {
     expect(isDashboardPanelVisible('latency', 'overview', false)).toBe(true);
     expect(isDashboardPanelVisible('latency', 'overview', true)).toBe(false);
     expect(isDashboardPanelVisible('overview', 'overview', true)).toBe(true);
+  });
+});
+
+describe('Liquid Glass static assets', () => {
+  it('does not reference missing SVG filter definitions', () => {
+    const root = resolve(import.meta.dirname, '../..');
+    const css = readFileSync(resolve(root, 'public/styles.css'), 'utf8');
+    const html = readFileSync(resolve(root, 'public/index.html'), 'utf8');
+    const filterIds = [...css.matchAll(/filter:\s*url\(["']?#([^"')]+)["']?\)/g)]
+      .map(([, id]) => id);
+
+    for (const id of filterIds) {
+      expect(html).toContain(`id="${id}"`);
+    }
   });
 });
 

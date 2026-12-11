@@ -6,7 +6,7 @@
 - The public site is `https://ip.nemui.cn`.
 - The public backup mirror is `https://ipv4.4848488.xyz`.
 - Both domains must continue to serve the full page and API independently. Do not add a redirect between them.
-- The AI analysis feature uses the existing free GLM model. Do not replace the model or add AI rate limiting unless explicitly requested.
+- The AI analysis feature uses the existing free `GLM-4-Flash-250414` model with no paid fallback. Do not replace the model or add AI rate limiting unless explicitly requested.
 
 ## Architecture
 
@@ -24,6 +24,7 @@
 - Generated Worker bindings live in `worker-configuration.d.ts`; regenerate with `npm run types:generate`.
 - `@cloudflare/workers-types` is not a direct dependency; runtime globals come from the generated file.
 - Do not hand-edit generated Worker types.
+- A monitoring task may be marked complete only if its last successful round is within two intervals of the deadline. Post-deadline checks are separate verification, not monitoring coverage.
 
 ## Required checks
 
@@ -36,6 +37,7 @@ npm run typecheck
 npm run types:check
 npm test
 npm run test:coverage
+npm run audit:prod
 npm run deploy:dry-run
 ```
 

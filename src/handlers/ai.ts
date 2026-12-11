@@ -4,12 +4,23 @@
  */
 
 import type { Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import type { Env } from '../../types/env';
 import { errorResponse } from '../utils/response';
 
 /** AI API 超时时间（毫秒） */
 const AI_API_TIMEOUT = 30000;
-const AI_REQUEST_MAX_BYTES = 16_384;
+
+/** 当前使用的智谱免费模型 */
+export const AI_MODEL = 'GLM-4-Flash-250414';
+
+/** AI 请求体最大字节数 */
+export const AI_REQUEST_MAX_BYTES = 16_384;
+
+const aiBodyLimit = bodyLimit({
+  maxSize: AI_REQUEST_MAX_BYTES,
+  onError: (c) => errorResponse(c, '请求数据过大', 413, 'PAYLOAD_TOO_LARGE'),
+});
 
 /**
  * 处理 AI 分析请求
@@ -48,7 +59,7 @@ export async function analyze(c: Context<{ Bindings: Env }>) {
 
     // 构建智谱 AI 请求
     const zhipuRequest = {
-      model: 'GLM-4-Flash-250414',
+      model: AI_MODEL,
       messages: [
         {
           role: 'user',
@@ -159,4 +170,11 @@ export async function analyze(c: Context<{ Bindings: Env }>) {
     console.error(`[AI] Error: ${error instanceof Error ? error.message : String(error)}`);
     return errorResponse(c, 'AI 分析服务出现异常', 500, 'AI_INTERNAL_ERROR');
   }
+}
+
+export async function analyzeWithBodyLimit(c: Context<{ Bindings: Env }>) {
+  const limited = await aiBodyLimit(c, async () => {
+    c.res = await analyze(c);
+  });
+  return limited ?? c.res;
 }
